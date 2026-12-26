@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0b0a08">
+<title>Old World Battles</title>
+<meta name="claude:search" content="Old World Battles: a rank-and-flank fantasy battle game for phones and computers, played against the computer on a 3D battlefield. Choose from 17 armies, move and wheel regiments, declare charges, fire cannons and catapults, unleash giants, dragons and hydras, cast spells and fight combats that are acted out roll by roll. An unofficial fan-made trainer for The Old World 1.5 rules with a spoken beginner battle, quick 750 point and full 2,000 point battles, and an easy, normal or hard opponent.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Cinzel:wght@700&display=swap">
+<link rel="preload" as="image" href="art/key.webp" media="(max-aspect-ratio: 1/1)"><link rel="preload" as="image" href="art/keyw.webp" media="(min-aspect-ratio: 1/1)">
+<link rel="stylesheet" href="style.css"></head>
+<body><div id="app">
+<div id="stage"><canvas id="board"></canvas><canvas id="board3d" aria-label="Battlefield"></canvas><div id="vig"></div><div id="plates"></div></div>
+<div id="title"></div>
+<div id="hud" class="hide"><div class="rnd"><span id="hRound"></span><small id="hWho"></small></div><div class="ph" id="hPh"></div><button class="ib" id="bMap" aria-label="Switch between map and 3D"></button><button class="ib" id="bMenu" aria-label="Menu"></button></div>
+<div id="side" class="hide"><button class="ib" id="bAll" aria-label="Show the whole battlefield"></button><button class="ib" id="bNorth" aria-label="Turn the camera back"></button><button class="ib" id="bRule" aria-label="Measure a distance"></button></div>
+<button id="skip" class="fr">Skip</button>
+<div id="think" class="fr">The enemy is planning<i></i><i></i><i></i></div>
+<div id="dock" class="hide"><div id="panel" class="fr"></div><div id="actions"></div><div id="cards"></div></div>
+<div id="tray" class="fr" aria-live="polite"><div class="vs"></div><div class="bars"></div><div class="tt"></div><div class="ts"></div><div class="th"></div><div class="dice"></div><div class="tr"></div><div class="texp"></div><button id="trayBtn" style="display:none">Roll</button></div>
+<div id="start"></div>
+<div id="load"><b>Mustering the armies</b><div class="bar"><i></i></div><p></p></div>
+<div class="sheet" id="unit"><header><h2 id="unitH"></h2></header><div class="in" id="unitIn"></div></div>
+<div class="sheet" id="log"><header><h2>Battle log</h2></header><div class="in" id="loglist"></div></div>
+<div class="sheet" id="menu"><header><h2>Menu</h2></header><div class="in" id="menuIn"></div></div>
+<div class="sheet" id="rules"><header><h2>Rules in this game</h2></header><div class="in">
+<p>Old World Battles is an unofficial fan trainer for Warhammer: The Old World, version 1.5. It is written in its own words and checked against the community rules index. Use your rulebook to settle an argument.</p>
+<h4>A turn</h4><ul>
+<li><b>Strategy.</b> Fleeing units try to rally. Wizards cast blessings and curses, Undead priests raise the fallen.</li>
+<li><b>Movement.</b> Declare charges, the enemy reacts, charges move. Then everyone else moves.</li>
+<li><b>Shooting.</b> Missile units and magic missiles.</li>
+<li><b>Combat.</b> Every unit touching an enemy fights, in both players’ turns.</li></ul>
+<h4>Moving and charging</h4><ul>
+<li>Forward at full rate, backwards and sideways at half. A wheel costs the distance its outer corner travels. A march doubles the move and stops shooting; with an enemy within 8″ it needs a Leadership test.</li>
+<li>Changing the front by up to five files costs half the move, a bigger reform all of it. A unit deeper than wide is a marching column: it marches at three times its Movement, but cannot charge and gets no rank bonus.</li>
+<li>Units stay more than 1″ apart unless they charge.</li>
+<li>Charge range is Movement plus the higher of 2D6. Swiftstride adds D6. Through woods or water you keep the lower die. The unit must see its target and have a free way: one wheel, then straight on. Lining up at the end is free.</li>
+<li>Several units may charge the same enemy. Those that hit the same side move together and share the room, so that as many models as possible touch. If there is no room to line up, the charge is disordered and gets no Initiative bonus.</li>
+<li>Reactions: hold, stand and shoot (−1 to hit), or flee. Against several chargers you react once: you shoot at one of them, or run from the strongest.</li>
+<li>If the target runs, a unit that passes a Leadership test may charge someone else, who can only hold or flee. Otherwise it chases: touching the runners destroys them.</li>
+<li>A failed charge still moves by the charge roll. A unit that charged or tried to cannot shoot.</li>
+<li>Each full inch of the charge gives +1 Initiative, up to +3 (+4 into a flank or rear).</li></ul>
+<h4>Shooting</h4><ul>
+<li>To hit: −1 for moving, −1 over half range, −1 behind partial cover, −2 behind full cover, −1 against skirmishers on foot.</li>
+<li>A 7 or more needs a 6 and then a second roll.</li>
+<li>A unit that loses more than a quarter of its models in one phase takes a Panic test. If it fails with more than half its models left it falls back in good order; otherwise it flees.</li></ul>
+<h4>Combat</h4><ul>
+<li>Order: impact hits, duels, spells, then attacks from the highest Initiative to the lowest.</li>
+<li>Models touching the enemy use all their Attacks. Others in the front rank make one each; on horseback the rider and the mount both do.</li>
+<li>Infantry in close order also fights with its second rank, one attack each, unless it charged this turn. Spears and other long weapons let one more rank strike. Nobody else fights from behind.</li>
+<li>A character or champion may challenge an enemy one. The two fight only each other. Wounds beyond the last one count up to +5 for the result. Refusing sends a fighter to the rear ranks for the round.</li>
+<li>Combat result: wounds caused, stand and shoot wounds, rank bonus, standard, battle standard, flank +1, rear +2, close order +1, more numbers (infantry) +1, high ground +1.</li>
+<li>Break test, 2D6: over your Leadership, you flee. Under it but over once you add the points you lost by, you fall back in good order. Otherwise you give ground: 2″ back. A double 1 always gives ground.</li>
+<li>If the winners have more than twice your Unit Strength, falling back becomes fleeing.</li>
+<li>The winner may follow up, pursue, or pass a Leadership test to hold back. A unit that wipes out its enemy may overrun 2D6″ straight ahead. Running into a fresh enemy counts as a charge next turn.</li>
+<li>Friends within 6″ take a Panic test when a unit of Unit Strength 5 or more breaks, falls back or is destroyed, and when friends run through them.</li></ul>
+<h4>Leaders</h4><ul>
+<li>Units within 12″ use the General’s Leadership.</li>
+<li>Within 12″ of the battle standard, failed Panic, Rally and Break tests are re-rolled. Undead standards re-roll any failed Leadership test and save D3 Wounds from being Unstable.</li>
+<li>Rally: −1 Leadership below half strength; below a quarter only a double 1 works. A musician gives +1. A unit that rallied may move, but not charge, and shoots as if it had moved.</li></ul>
+<h4>Cannons and war machines</h4><ul>
+<li>A machine turns freely towards its target before it shoots, but it cannot shoot in a turn it moved, or into a fight. Tap it, then the enemy.</li>
+<li>Cannon: you choose a mark on the line to the target. The ball lands an artillery die further on (2, 4, 6, 8 or 10″) and bounces another artillery die. It hits one model in every rank on its way, or one in every file from the side. No roll to hit. Hills and monsters stop it.</li>
+<li>Stone thrower: at least 12″, up to 60″. The rock drifts by the artillery die in a random direction, unless the scatter die shows a direct hit. The model in the middle takes the big hit, the others under the 3″ circle are hit on 4+.</li>
+<li>Bolt thrower: rolls to hit. The bolt goes through rank after rank for as long as it kills, each time at −1 Strength.</li>
+<li>Organ gun and Helblaster: two artillery dice are the number of shots.</li>
+<li>Misfire (✸): D6. 1 the machine is destroyed, 2 to 4 the crew loses a Wound and it cannot shoot until the end of the next round, 5 or 6 it only misses this turn.</li>
+<li>In a fight the crew defends its machine. If it breaks, the machine is lost.</li></ul>
+<h4>Monsters</h4><ul>
+<li>Terror: a unit charged by it must pass a Leadership test or run. A unit it beats has −1 Leadership on the Break test. It causes Fear too.</li>
+<li>Stomp: after the blows, automatic hits on infantry and cavalry in base contact.</li>
+<li>Breath: once each turn in your shooting phase, if it is not fighting. Everybody under the flames is hit on 4+.</li>
+<li>Giants roll a D6 for what they do, and fall on somebody when they die.</li>
+<li>Fly: over units and scenery, without a march test. It cannot pursue or follow up in the air.</li></ul>
+<h4>Magic</h4><ul>
+<li>Before the battle, tap Choose spells to pick a wizard’s lore, draw spells and swap one.</li>
+<li>Blessings and curses are cast in the Strategy phase, moving spells in Movement, missiles and whirls in Shooting, and combat spells in a fight.</li>
+<li>Casting: 2D6 plus a bonus for the wizard’s Level. The enemy may try to dispel it. A double 1 is a miscast.</li>
+<li>Some spells stay in play until they are dispelled or you end them. Whirls stay on the table and hurt units they touch.</li></ul>
+<h4>Army rules</h4><ul>
+<li>Each army now has its own special rules and spells. Open a unit’s page to read what its rules do, and which are still missing.</li></ul>
+<h4>Ground</h4><ul>
+<li>Woods, river and pond are difficult ground: −1 Movement, and no rank bonus with a quarter of the unit inside. Woods block the view through them.</li>
+<li>Hills: units on them shoot with one more rank and see over others. The farmhouse blocks movement and sight.</li></ul>
+<h4>Saving</h4><ul><li>A battle is saved after every action. If you are signed in to Claude and may save here, it is kept privately in your account; otherwise this browser keeps it. Tap Continue battle on the cover to go on.</li><li>One battle is kept at a time, and a new one replaces it. Learn to play is not saved.</li></ul>
+<h4>Strength of the enemy</h4><ul><li>Easy holds back and misses chances. Normal plays soundly. Hard tries out several plans for the next turns in its head and takes the best one.</li>
+<li>All three follow the same rules and roll the same dice as you.</li></ul>
+<h4>Points</h4><ul><li>Destroyed or fleeing units give full points, units at a quarter strength half. The enemy General gives 100 more, the battle standard 50.</li></ul>
+<h4>Simplified</h4><ul>
+<li>Wounds in a fight fall on the ordinary soldiers first; heroes can only be picked out in a duel.</li>
+<li>A unit that rallies, holds back or reforms after a fight simply turns to face the enemy. A unit that follows up keeps its facing.</li>
+<li>Each side acts on Rallying Cry by itself, and scouts of the computer pick their own place.</li>
+<li>Miscast blasts hit the wizard’s own unit without a template.</li>
+<li>A cannon is always aimed at the middle of its target.</li>
+<li>War machines use the toughness of the machine against shooting, and of the crew in a fight.</li>
+<li>A few army weapons, and the claws of some monsters, still use the closest standard profile because their exact rules are not confirmed.</li>
+<li>Units hit by a moving whirl or spell are worked out from an approximate path.</li>
+<li>Skirmishers stand in ranks on the table.</li></ul>
+<h4>Not in the game yet</h4><ul>
+<li>Magic items, characters riding monsters, building your own army list.</li>
+<li>A few special rules; every unit page lists its own.</li></ul>
+</div></div>
+<div class="sheet" id="credits"><header><h2>Credits and licences</h2></header><div class="in">
+<h4>Soldiers and horses</h4><p>The figures and their movements are reworked from art made by <a href="http://www.wildfiregames.com/" target="_blank" rel="noopener">Wildfire Games</a> for the free game 0 A.D., released under the <a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">Creative Commons Attribution-Share Alike 3.0 licence</a>. They were changed for this game: new proportions, armour, weapons, heads, colours, creatures and animations. The war machines, dragons, giants and other great monsters were modelled for this game. The reworked figures, scenery and ground pictures here are shared under the same licence, so you may reuse them on the same terms.</p>
+<h4>Sound and music</h4><p>The weapons, voices, horses, horns, drums and music are recordings from 0 A.D., also by <a href="http://www.wildfiregames.com/" target="_blank" rel="noopener">Wildfire Games</a> under the <a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">Creative Commons Attribution-Share Alike 3.0 licence</a>. Pieces used: Honor Bound, Calm Before the Storm, Only 300 Stood, Tale of Warriors, Taiko 1 and Taiko 2. They were cut, mixed and made louder for this game, and are shared under the same licence.</p>
+<h4>Unit data</h4><p>Profiles and points are based on <a href="https://github.com/nthiebes/old-world-builder" target="_blank" rel="noopener">Old World Builder</a> by Niels Thiebes, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, converted and corrected against the community rules index.</p>
+<h4>Fonts and software</h4><p>Cinzel and Alegreya Sans, SIL Open Font Licence. 3D drawing by three.js, MIT licence.</p>
+<h4>Not official</h4><p>Old World Battles is a free fan project. It is not made, approved or sponsored by Games Workshop. Warhammer and The Old World are trademarks of Games Workshop. The figures are original designs in the style of classic fantasy armies, not copies of their miniatures.</p>
+<p class="muted small">Version 4.2</p>
+</div></div>
+<div id="dlg" role="dialog" aria-modal="true"></div>
+<div id="toast" class="fr" role="status"></div>
+</div>
+<script src="js/data.js"></script><script src="js/rules.js"></script><script src="js/war.js"></script><script src="js/brain.js"></script><script src="js/figs.js"></script><script src="js/view.js"></script><script src="js/hud.js"></script><script src="js/core.js"></script><script src="js/cards.js"></script><script src="js/sound.js"></script><script src="js/app.js"></script>
+</body></html>
