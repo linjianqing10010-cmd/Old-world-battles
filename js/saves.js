@@ -5,6 +5,7 @@
 const SAVES = (() => {
   const KEY = 'owb_pc_saves_v1';
   const LEGACY_KEY = 'rf_save4';
+  const MIGRATED_KEY = 'owb_pc_migrated_v1';
   const MAX_SAVES = 12;
   let activeSlotId = null;
 
@@ -14,8 +15,9 @@ const SAVES = (() => {
       const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
       if (Array.isArray(raw)) list = raw.filter((x) => x && x.id && x.s);
     } catch (e) {}
-    // Auto-migrate single legacy rf_save4 save once
-    if (!list.length) {
+    // Auto-migrate single legacy rf_save4 save ONCE only (never resurrect after user deletes!)
+    const migrated = localStorage.getItem(MIGRATED_KEY) === '1';
+    if (!migrated && !list.length) {
       try {
         const leg = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null');
         if (leg && leg.s && leg.s.length > 20) {
@@ -27,6 +29,7 @@ const SAVES = (() => {
           }
         }
       } catch (e) {}
+      try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (e) {}
     }
     return list.sort((a, b) => (b.t || 0) - (a.t || 0));
   }
@@ -95,8 +98,14 @@ const SAVES = (() => {
   }
 
   function remove(id) {
+    try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (e) {}
     const list = readAll().filter((x) => x.id !== id);
     writeAll(list);
+    // Always clear legacy rf_save4 when deleting the last save (or the migrated legacy save) so it never comes back!
+    if (id === 'pc_legacy' || list.length === 0) {
+      try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
+      if (typeof SV !== 'undefined') { SV.last = null; SV.key = ''; }
+    }
     if (activeSlotId === id) activeSlotId = null;
   }
 
