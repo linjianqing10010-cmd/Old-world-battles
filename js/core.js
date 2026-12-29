@@ -169,6 +169,10 @@ async function beginTurn() {
     await aiTurnAnimated(G.active);
     UI.busy = false; return nextTurn();
   }
+  if (typeof MP !== 'undefined' && MP.isOnlineGame() && G.active !== MP.mySide()) {
+    UI.busy = false; renderPanel(); draw();
+    return;
+  }
   UI.busy = true; renderPanel(); draw(); startPhaseCount(); await strategyPhase(G.active); UI.busy = false; if (UI.leave) { renderPanel(); return; }
   if (liveUnits(G.active).some((u) => castable(u, 'strategy')) || ripList(G.active).some((x) => canTry(G.active, x))) { G.phase = 'strategy'; G.sub = 'magic'; narrate('magic'); renderPanel(); draw(); return; }
   await startCharges();
@@ -185,9 +189,15 @@ async function endMovement() { if (UI.busy) return; dropSpell(); UI.castMove = n
 function endShooting() { if (UI.busy) return; dropSpell(); if (!UI.reserve && liveUnits(UI.playerSide).some(mayReserve)) { UI.reserve = true; UI.snap = passSnap(); UI.march = false; G.sub = 'move'; UI.history = []; UI.sel = null; UI.shootTarget = null; UI.mp = null; UI.ghost = null; UI.plan = []; renderPanel(); draw(); return; } UI.reserve = false; narrate(G.combats.length ? 'combat' : 'nocombat'); G.phase = 'combat'; G.sub = 'combat'; UI.sel = null; UI.shootTarget = null; renderPanel(); draw(); }
 async function doCombat() { if (UI.busy) return; UI.busy = true; renderPanel(); const snap = passSnap(); await combatPhase(playerDecide); await passThrough(snap); UI.busy = false; draw(); nextTurn(); }
 function nextTurn() {
-  if (!liveUnits(0).length || !liveUnits(1).length) { G.over = true; G.phase = 'over'; narrate('end', true); renderPanel(); draw(); return; }
+  if (!liveUnits(0).length || !liveUnits(1).length) { G.over = true; G.phase = 'over'; if (typeof MP !== 'undefined' && MP.isOnlineGame()) MP.commitTurnToRoom(G.active); narrate('end', true); renderPanel(); draw(); return; }
   if (G.active !== G.first) G.round++;
-  G.active = 1 - G.active; beginTurn();
+  G.active = 1 - G.active;
+  if (typeof MP !== 'undefined' && MP.isOnlineGame()) {
+    MP.commitTurnToRoom(G.active);
+    renderPanel(); draw();
+    return;
+  }
+  beginTurn();
 }
 async function aiTurnAnimated(side) {
   const pause = () => { draw(); renderTop(); return sleep(350); };

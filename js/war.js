@@ -24,8 +24,14 @@ const rulesNow = (u) => (u.fxR ? u.rules.concat(u.fxR) : u.rules);
 const has = (rules, name) => { const n = name.toLowerCase(); return lowOf(rules).some((r) => r.startsWith(n)); };
 const anyRule = (u, name) => hasRule(u, name) || u.chars.some((c) => has(c.rules, name)); // the unit or a character in it
 const charWith = (u, name) => u.chars.find((c) => has(c.rules, name)) || null;
-// a character's own numbers with what he has been given (Gaze of the Gods, a mantle of power)
-function profOf(c) { if (!c.gifts || !c.gifts.length) return c.prof; const p = { ...c.prof }; for (const g of c.gifts) if (p[g.k] != null) p[g.k] = clamp(p[g.k] + g.n, 1, 10); return p; }
+// a character's own numbers with combined split-profile T/W (TOW 1.5) and any temporary gifts
+function profOf(c) {
+  const base = c.combinedProf ? { ...c.prof, t: c.combinedProf.t, w: c.maxW || c.combinedProf.w } : c.prof;
+  if (!c.gifts || !c.gifts.length) return base;
+  const p = { ...base };
+  for (const g of c.gifts) if (p[g.k] != null) p[g.k] = clamp(p[g.k] + g.n, 1, 10);
+  return p;
+}
 const give = (c, k, n, until = 'end') => { (c.gifts = c.gifts || []).push({ k, n, until, turn: G.turnNo }); };
 const single = (kit) => ccWeapon(kit) === 'hand' && !(kit.ranged || []).includes('brace'); // fights with one ordinary hand weapon
 
@@ -40,12 +46,27 @@ function hates(rules, t, foeIsHero) { let h = !!foeIsHero && has(rules, 'Ancestr
 const GODHATE = { Khorne: 'Slaanesh', Nurgle: 'Tzeentch', Slaanesh: 'Khorne', Tzeentch: 'Nurgle' };
 const godOf = (rules) => { for (const g in GODHATE) if (rules.some((r) => new RegExp('^Daemons? of ' + g, 'i').test(r))) return g; return null; };
 
-// ---------- saves ----------
+// ---------- saves (strict TOW 1.5.1) ----------
 function saveTarget(defKit, troopTT, ap, inCombat, rules, parryOk) {
-  let av = defKit.armour; if (defKit.shield) av -= 1; if (defKit.barding) av -= 1; const TR = TROOP[troopTT];
-  const ah = rules.find((r) => /^Armoured Hide/i.test(r)); if (ah) av -= +(ah.match(/\((\d)\)/) || [0, 1])[1];
-  if (inCombat && parryOk && defKit.shield && TR && TR.rules.includes('Parry') && !defKit.cc.some((w) => WEAPONS[w].twoHands)) av = av <= 3 ? av : Math.max(3, av - 1);
-  if (!inCombat && !G.hitM && av > 2 && has(rules, 'Lion Cloak')) av--; av = Math.max(TR && (TR.chariot || ['MCr', 'Be', 'WM'].includes(troopTT)) ? 3 : 2, av + (defKit.am || 0)); return av - ap; // ap is zero or less
+  const TR = TROOP[troopTT];
+  const isSplitHeavy = !!(TR && (TR.chariot || ['MCr', 'Be'].includes(troopTT)));
+  const ah = rules.find((r) => /^Armoured Hide/i.test(r));
+  const ahVal = ah ? +(ah.match(/\((\d)\)/) || [0, 1])[1] : 0;
+  let av = defKit.armour;
+  if (defKit.shield) av -= 1;
+  if (isSplitHeavy) {
+    // TOW 1.5: Ridden Monsters & Chariots choose the BETTER of rider armour vs mount armour (NO Armoured Hide stacking)
+    if (ahVal) av = Math.min(av, 7 - ahVal);
+  } else {
+    if (defKit.barding) av -= 1;
+    if (ahVal) av -= ahVal;
+  }
+  // TOW 1.5.1 Parry: Hand Weapon + Shield ONLY (NOT spears, halberds, lances, whips, or two-handed weapons)
+  const hwOnly = !defKit.cc || defKit.cc.length === 0 || defKit.cc.every((w) => w === 'hand');
+  if (inCombat && parryOk && defKit.shield && TR && TR.rules.includes('Parry') && hwOnly) av = av <= 3 ? av : Math.max(3, av - 1);
+  if (!inCombat && !G.hitM && av > 2 && has(rules, 'Lion Cloak')) av--;
+  av = Math.max(2, av + (defKit.am || 0)); // universal TOW 1.5 max armour cap is 2+
+  return av - ap; // ap is zero or less
 }
 const near3 = (u, name, d) => G.units.some((v) => v !== u && alive(v) && hasRule(v, name) && unitDist(u, v) <= d);
 // the best ward save against this wound, or 0
@@ -123,12 +144,17 @@ async function panicNearby(src, what) {
 // Dice, templates and tables follow the published war machine rules, version 1.5.
 Object.assign(WEAPONS, {
   cannon:      { name: 'Cannon', mode: 'ball', range: 48, rs: 8, ap: -2, bane: 2, mw: 'D3' },
+  mortar:      { name: 'Mortar', mode: 'stone', min: 12, range: 48, rs: 2, rs2: 6, ap: -1, ap2: -3, r: 2.5, mw: 'D3' },
+  steamcannon: { name: 'Steam cannon', mode: 'ball', range: 24, rs: 8, ap: -2, bane: 2, mw: 'D3', free: true },
   greatcannon: { name: 'Great cannon', mode: 'ball', range: 60, rs: 10, ap: -3, bane: 2, mw: 'D3+1' },
   grandcannon: { name: 'Grand cannon', mode: 'ball', range: 48, rs: 10, ap: -3, bane: 3, mw: 'D3+1', quake: true },
   warpcannon:  { name: 'Warp lightning cannon', mode: 'zap', range: 48, rs: '2 to 10', ap: -3 },
   skycannon:   { name: 'Cannon of the Sky-titans', mode: 'ball', range: 36, rs: 10, ap: -3, bane: 2, mw: 'D3+1', free: true, scatter: true, fail: 'sky' },
   organgun:    { name: 'Organ gun', mode: 'multi', range: 30, rs: 5, ap: -1, bane: 2 },
   helblaster:  { name: 'Helblaster', mode: 'multi', range: 24, rs: 5, ap: -1, bane: 2, barrels: 3 },
+  helstorm:    { name: 'Helstorm Rocket Battery', mode: 'stone', min: 12, range: 48, rs: 3, rs2: 6, ap: -1, ap2: -3, r: 2.5, mw: 'D3', flaming: true },
+  bombard:     { name: 'Bombard', mode: 'ball', range: 48, rs: 8, ap: -3, bane: 2, mw: 'D3' },
+  anvil:       { name: 'Rune of Wrath & Ruin', mode: 'zap', range: 24, rs: '4 to 6', ap: -2, magic: true, free: true },
   stonethrower:{ name: 'Stone thrower', mode: 'stone', min: 12, range: 60, rs: 4, rs2: 8, ap: -1, ap2: -3, r: 1.5, mw: 'D3+1' },
   trebuchet:   { name: 'Field trebuchet', mode: 'stone', min: 12, range: 72, rs: 5, rs2: 10, ap: -1, ap2: -4, r: 1.5, mw: 'D3+1' },
   skullthrower:{ name: 'Screaming skull catapult', mode: 'stone', min: 12, range: 60, rs: 4, rs2: 8, ap: -1, ap2: -3, r: 1.5, mw: 'D3+1', flaming: true, magic: true, scream: true, skull: true },
@@ -171,7 +197,7 @@ Object.assign(WEAPONS, {
   serrated:    { name: 'Serrated maw', cc: true, ap: 0, bane: 2, mw: '2' },
   rancid:      { name: 'Rancid maw', cc: true, ap: -2, bane: 1, mw: '2' },
 });
-const BIGKIT = [[/great cannon/, 'greatcannon'], [/grand cannon/, 'grandcannon'], [/warp lightning cannon/, 'warpcannon'], [/sky-titans/, 'skycannon'], [/helblaster/, 'helblaster'], [/organ gun/, 'organgun'], [/field trebuchet/, 'trebuchet'], [/screaming skull catapult/, 'skullthrower'], [/doomfire/, 'doomfire'], [/hurl attack/, 'hurl'], [/repeater bolt thrower/, 'rboltthrower'], [/bolt thrower/, 'boltthrower'], [/stone thrower/, 'stonethrower'], [/fire thrower/, 'firethrower'], [/warpfire blast/, 'warpbreath'], [/maws.*fiery breath/, 'hydrabreath'], [/fiery breath/, 'breath'], [/strangleroots/, 'roots'], [/giant bow/, 'giantbow'], [/rancid maw/, 'dirge'], [/^cannon\b/, 'cannon']];
+const BIGKIT = [[/steam cannon/, 'steamcannon'], [/\bmortar\b/, 'mortar'], [/great cannon/, 'greatcannon'], [/grand cannon/, 'grandcannon'], [/warp lightning cannon/, 'warpcannon'], [/sky-titans/, 'skycannon'], [/helblaster/, 'helblaster'], [/helst(o?r|ro)m/, 'helstorm'], [/bombard/, 'bombard'], [/rune of wrath/, 'anvil'], [/organ gun/, 'organgun'], [/field trebuchet/, 'trebuchet'], [/screaming skull catapult/, 'skullthrower'], [/doomfire/, 'doomfire'], [/hurl attack/, 'hurl'], [/repeater bolt thrower/, 'rboltthrower'], [/bolt thrower/, 'boltthrower'], [/stone thrower/, 'stonethrower'], [/fire thrower/, 'firethrower'], [/warpfire blast/, 'warpbreath'], [/maws.*fiery breath/, 'hydrabreath'], [/fiery breath/, 'breath'], [/strangleroots/, 'roots'], [/giant bow/, 'giantbow'], [/rancid maw/, 'dirge'], [/^cannon\b/, 'cannon']];
 const BIGCLAW = [[/great horns/, 'horns'], [/oaken fists/, 'limbs'], [/chracian great blade/, 'lionblade'], [/great blade/, 'greatblade'], [/piercing claws/, 'piercing'], [/warpstone claws/, 'warpclaws'], [/filth-encrusted/, 'talons'], [/wicked claws/, 'claws'], [/hand weapons? \(claws/, 'fangs'], [/claws|talons/, 'claws']];
 // weapons that only one army carries: [what the list says, the key, the ordinary weapon it replaces]
 const OWNGEAR = [[/dread halberd/, 'dreadhalberd', 'halberd'], [/ceremonial halberd/, 'ceremonial', 'halberd'], [/ranger's glaive/, 'rangerglaive', 'halberd'], [/cathayan lance/, 'cathlance', 'lance'], [/hellblade/, 'hellblade'], [/plaguesword/, 'plaguesword'], [/celestial blade/, 'celestial']];
@@ -187,7 +213,7 @@ const flyOf = (u) => { const r = u.rules.find((x) => /^Fly \(/i.test(x)); return
 // a gun line unit stays back to shoot; monsters with a breath or a bow on their back do not
 const gunOf = (u) => { const w = shooterWeapon(u); return w && !(isBig(u) && !['doomfire', 'hurl', 'warpbreath'].includes(w)) ? w : null; };
 const toughOf = (v, shot) => clamp((shot && v.mech ? v.mech.t : (v.bodyProf || (v.rf > 0 || !v.chars[0] ? v.prof : profOf(v.chars[0]))).t || 3) + fxm(v, 't') - rotNear(v), 1, 10);
-const woundsOf = (v) => (v.bodyProf || (v.rf > 0 || !v.chars[0] ? v.prof : v.chars[0].prof)).w || 1;
+const woundsOf = (v) => (v.bodyProf ? v.bodyProf.w : (v.rf > 0 || !v.chars[0] ? v.prof.w : (v.chars[0].maxW || v.chars[0].prof.w))) || 1;
 const woundsLeft = (u) => (modelCount(u) !== 1 ? 0 : u.rf > 0 ? woundsOf(u) - u.rfDmg : u.chars[0] ? u.chars[0].w : 1); // for monsters and machines
 const crewBS = (u) => u.prof.bs || (u.crewProf && u.crewProf.bs) || 3;
 
@@ -411,9 +437,11 @@ function attackGroups(u) {
       if (wk === 'greatblade' && u.tt === 'Be') { const b = bladeOf(u, tgt); addG(b === 'stab' ? { ...sp, plain: true, key: 'stab', label: 'Deadly strike', n: a, wm: { ...wmods, s: 1, ap: -4, bane: 0, mw: 'D3' }, rules: rules.concat('Killing Blow', 'Monster Slayer') } : { ...sp, special: 'sweep', key: 'sweep', label: 'Scything blow', n: a, I: 1, wm: { ...wmods, s: 0, ap: -2, bane: 1 } }); continue; }
       if (has(R, 'Tree Whack') && inContact && a > 1) { a--; addG({ ...sp, special: 'whack', key: 'whack', label: 'Tree whack', n: 1 }); } if (kit.maw && inContact && a > 1) { const W = WEAPONS[kit.maw]; a--; addG({ ...sp, plain: true, key: 'maw', label: W.name, n: 1, wm: { ...wmods, s: 0, ap: W.ap || 0, bane: W.bane, mw: W.mw } }); }
     } else if (kind === 'rf' && has(R, 'Tree Whack') && inContact && a > 1) { a--; addG({ special: 'whack', key: 'whack', label: 'Tree whack', n: 1, prof, kit, wm: wmods, I, target: tgt, u, rules, polys: [s.poly] }); }
+    else if (kind === 'rf' && has(R, 'Random Attacks') && u.prof.dice && inContact) { addG({ special: 'random', dice: u.prof.dice, key: 'random|' + i, label, n: u.prof.a, prof, kit, wm: wmods, I, target: tgt, u, rules, polys: [s.poly] }); continue; }
     const bonusTxt = inContact ? [wmods.extraA ? '+1 extra weapon' : '', fur ? '+1 Furious Charge' : '', rage ? `+${rage} Frenzy` : '', stoic ? '+1 Stoic Defenders' : '', guard ? '+1 Guardians' : '', fa > 0 ? `+${fa} magic` : fa < 0 ? `−${-fa} magic` : ''].filter(Boolean) : [];
-    if (champ) addG({ key: label + '|' + I, label, n: a, prof: u.prof, kit, wm: wmods, I, target: tgt, u, rules, nChamp: a, baseA: u.prof.a || 1, bonusTxt, polys: [s.poly] }); else addG({ ...dk, key: (foe ? 'duel|' : '') + label + '|' + I, label, n: a, prof, kit, wm: wmods, I, target: tgt, u, rules, nFull: inContact ? 1 : 0, aEach: inContact ? a : undefined, baseA: prof.a || 1, bonusTxt, nOne: !inContact && s.rk === 0 ? 1 : 0, nPress: !inContact && s.rk === 1 ? 1 : 0, polys: [s.poly], hero: kind !== 'rf' });
-    const mp = c ? c.mountProf : u.mountProf; if (mp) { const b = tusker(c ? c.rules.concat(R) : R, mp, u); addG({ ...dk, polys: [s.poly], key: (foe ? 'duel|' : '') + 'mount:' + mp.name, label: mp.name, n: inContact ? mp.a || 1 : 1, prof: mp, wm: { ...weaponMods('hand', NOKIT, false), s: b, ap: -b }, I: beastI(mp, i), target: tgt, u, rules: c ? [] : split.mount, mount: true }); }
+    const rTag = c ? (c.general ? 'gen' : 'char') : kind === 'champ' ? 'champ' : 'unit';
+    if (champ) addG({ key: label + '|' + I, label, n: a, prof: u.prof, kit, wm: wmods, I, target: tgt, u, rules, nChamp: a, baseA: u.prof.a || 1, bonusTxt, polys: [s.poly], roleTag: 'champ' }); else addG({ ...dk, key: (foe ? 'duel|' : '') + label + '|' + I, label, n: a, prof, kit, wm: wmods, I, target: tgt, u, rules, nFull: inContact ? 1 : 0, aEach: inContact ? a : undefined, baseA: prof.a || 1, bonusTxt, nOne: !inContact && s.rk === 0 ? 1 : 0, nPress: !inContact && s.rk === 1 ? 1 : 0, polys: [s.poly], hero: kind !== 'rf', roleTag: rTag });
+    const mp = c ? c.mountProf : u.mountProf; if (mp) { const b = tusker(c ? c.rules.concat(R) : R, mp, u); addG({ ...dk, polys: [s.poly], key: (foe ? 'duel|' : '') + 'mount:' + mp.name, label: mp.name, n: inContact ? mp.a || 1 : 1, prof: mp, wm: { ...weaponMods('hand', NOKIT, false), s: b, ap: -b }, I: beastI(mp, i), target: tgt, u, rules: c ? (c.mountRules || []) : split.mount, mount: true, roleTag: 'mount' }); }
   }
   for (const i of supportIdx) { if (fightIdx.has(i) || slots[i].who.kind !== 'rf') continue; const wmods = { ...wm, ap: wm.ap + handAP(split.rider, u.kit) }, I = quick(u.prof.i || 1, wmods, split.rider, -1, u.kit); addG({ key: u.prof.name + '|' + I, label: u.prof.name, baseA: u.prof.a || 1, n: 1, prof: u.prof, kit: u.kit, wm: wmods, I, target: pickTarget(i), u, rules: split.rider, nSup: 1, polys: [slots[i].poly] }); }
   return groups;
@@ -422,6 +450,162 @@ const tusker = (R, mp, u) => (u.st.charged && has(R, 'Tusker Charge') && /boar/i
 // how a unit is hit from: 'front', 'left', 'right' or 'rear' of the enemy
 const edgeOn = (u, t) => (engagedWith(u).find((e) => e.uid === t.uid) || {}).theirEdge || 'front';
 
+// ===== Color-Coded Combined Fast-Roll (TOW 1.5 legal: exact individual math, one tray per Initiative step) =====
+const ROLE_LABEL = { gen: '♛ General', char: 'Character', champ: 'Champion', mount: 'Mount', unit: 'Unit' };
+async function resolveCombinedGroup(bundle, round, causes) {
+  if (!bundle || !bundle.length) return 0;
+  if (bundle.length === 1) return resolveAttacks(bundle[0], round, causes);
+  const mode = (typeof UI !== 'undefined' && UI.diceMode) || 'combined';
+  if (mode === 'detailed') { let tot = 0; for (const g of bundle) tot += await resolveAttacks(g, round, causes); return tot; }
+  const u = bundle[0].u, t = bundle[0].target;
+  if (!alive(t) || othersLeft(t) < 1) return 0;
+  ANIM.duel(u, t); await ANIM.scene(bundle[0]); G.striker = u;
+
+  // Explain color-coding once per session in battle log
+  if (!UI._diceNoteLogged) {
+    UI._diceNoteLogged = true;
+    log('ℹ Combined fast-roll: dice are color-coded (Gold = General, Blue = Champion, Emerald = Mount, Steel = Unit) because on the real tabletop models with different WS, S, AP or special rules keep separate rolls.', 'hdr');
+  }
+
+  const lead = t.rf < 1 && !t.champ ? t.chars[0] : null;
+  const defProf = t.rf > 0 ? (t.bodyProf || t.prof) : t.champ ? (t.champProf || t.prof) : lead ? profOf(lead) : t.prof;
+  const defWS = t.rf > 0 && t.bodyProf ? (t.crewProf ? t.crewProf.ws : 3) : defProf.ws;
+  const theirWS = clamp((defWS || 1) + fxm(t, 'ws'), 1, 10);
+  const defT = clamp((defProf.t || 3) + fxm(t, 't') - rotNear(t), 1, 10);
+  const defKit = lead ? lead.kit : t.kit;
+  const kitS = WEAPONS[ccWeapon(defKit)].twoHands ? { ...defKit, shield: false } : defKit;
+  const dRules = lead ? lead.rules : t.rules;
+  const soft = t.troop.inf || ['LCa', 'HCa'].includes(t.tt);
+
+  // Build legend & per-die arrays across all groups in this unit at this Initiative
+  const allRolls = [], allTags = [], allNeeds = [], allMeta = [], legendParts = [], rerollMask = [], rerollVals = [];
+  const d6 = () => 1 + Math.floor(RNG() * 6);
+  for (const g of bundle) {
+    const rt = g.roleTag || (g.mount ? 'mount' : 'unit');
+    const own = (n) => !g.mount && has(g.rules, n);
+    const myWS = clamp((g.prof.ws || 1) + fxm(u, 'ws') + (round === 1 && own('Martial Prowess') ? 1 : 0), 1, 10);
+    const mods = [];
+    if (u.st.fearFailedVs && u.st.fearFailedVs.includes(t.uid)) mods.push(-1);
+    if (fxm(t, 'dodge')) mods.push(-fxm(t, 'dodge'));
+    if (fxm(u, 'aim') || ashNear(u)) mods.push(-1);
+    const need = clamp(toHitCC(myWS, theirWS) - sum(mods), 2, 7);
+    const hitFn = (r) => r !== 1 && (r === 6 || r >= need);
+    const hate = !g.mount && (round === 1 || has(g.rules, 'Eternal Hatred')) && hates(g.rules.concat(u.fxR || []), t, !!lead);
+    const back = own('Backstab') && edgeOn(u, t) !== 'front';
+    const reAll = hate || back;
+    const reOnes = !reAll && !g.mount && ((own('Primal Fury') && u.st.pfOk === G.turnNo) || !!fxm(u, 're1') || (own('Ithilmar Weapons') && single(g.kit || NOKIT)));
+    const poisoned = g.rules.some((r) => /^Poisoned Attacks(?! \((Javelins|Steed))/i.test(r));
+    const wild = own('Bestial Charge') && u.st.charged && u.st.chargeIn >= 3 ? 1 : 0;
+    const blood = godOf(g.rules) === 'Khorne' && !g.mount && u.st.charged ? 1 : 0;
+    const S = clamp((g.prof.s || 3) + g.wm.s + (g.mount ? Math.min(0, fxm(u, 's')) : fxm(u, 's')) + wild + blood, 1, 10);
+    const forge = !g.mount && !!charWith(u, 'Forgefire');
+    const choppas = own('Choppas') && u.st.charged;
+    const ap = g.wm.ap - (g.mount ? 0 : fxm(u, 'ap')) - (choppas ? 1 : 0);
+    const ub = g.rules.find((r) => /^Armour Bane/i.test(r));
+    const baneX = Math.max(g.wm.bane || 0, forge ? 2 : 0, fxm(u, 'bane'), ub ? +(ub.match(/\((\d)/) || [0, 1])[1] : 0);
+    const fl = forge || g.rules.some((r) => /^Flaming/i.test(r)) || (!g.mount && !!fxm(u, 'flame'));
+    const mg = g.mount ? magicRules(u.rules) : isMagic(u, g.rules, g.kit);
+    const kb = !g.mount && has(g.rules, 'Killing Blow') && soft;
+    const ms = !g.mount && has(g.rules, 'Monster Slayer') && ['MCr', 'Be'].includes(t.tt);
+    const cb = kb || ms || (!g.mount && has(g.rules, 'Cleaving Blow') && soft);
+
+    legendParts.push(`<span class="lg-${rt}">${ROLE_LABEL[rt] || rt}: ${g.label} ×${g.n} (${need}+/S${S})</span>`);
+    for (let k = 0; k < g.n; k++) {
+      let r = d6();
+      let rr = null;
+      if ((reAll && !hitFn(r)) || (reOnes && r === 1)) {
+        rr = d6();
+        rerollMask.push(true);
+        rerollVals.push(rr);
+        r = rr;
+      } else {
+        rerollMask.push(false);
+        rerollVals.push(null);
+      }
+      allRolls.push(r);
+      allTags.push(rt);
+      allNeeds.push(need);
+      allMeta.push({ g, rt, hit: hitFn(r), pSix: poisoned && r === 6, S, ap, baneX, fl, mg, cb, kb, ms, choppas, own });
+    }
+  }
+  const legendHtml = legendParts.join(' · ');
+  const T0 = `${nameS(u)} attack ${nameS(t)}`;
+  const sub0 = `Combined Initiative ${bundle[0].I} (${allRolls.length} dice)`;
+  if (mode !== 'turbo' && typeof DICE_HOOK === 'function') {
+    await DICE_HOOK(allRolls, { title: T0, step: `To hit · ${sub0}`, need: allNeeds[0], needs: allNeeds, tags: allTags, legend: legendHtml, rerollMask, rerollVals, roller: u.side, good: 'hit', strikers: bundle.flatMap((g) => g.polys || []), hint: `Color-coded fast-roll (exact individual WS, S, AP & rules)` });
+  }
+
+  // Step 2: Combined To Wound (preserving color tags & per-bucket attribution)
+  const hitMeta = allMeta.filter((m) => m.hit);
+  await ANIM.strike(bundle[0], hitMeta.length);
+  const wRolls = [], wTags = [], wNeeds = [], wMeta = [];
+  for (const m of hitMeta) {
+    let wn = toWound(m.S, defT);
+    if (m.own('Slayer') && (!wn || wn > 4)) wn = 4;
+    if (m.pSix && wn) wn = Math.max(2, wn - 2);
+    if (!wn) continue;
+    let r = d6();
+    const ok = r !== 1 && r >= wn;
+    wRolls.push(r); wTags.push(m.rt); wNeeds.push(wn);
+    wMeta.push({ ...m, r, wn, ok, cut: ok && m.cb && r === 6 });
+  }
+  if (mode !== 'turbo' && wRolls.length && typeof DICE_HOOK === 'function') {
+    await DICE_HOOK(wRolls, { title: T0, step: `To wound · ${sub0}`, need: wNeeds[0], needs: wNeeds, tags: wTags, legend: legendHtml, roller: u.side, good: 'wound', hint: `Exact individual Strength vs T${defT}` });
+  }
+
+  const woundsList = wMeta.filter((m) => m.ok);
+  await ANIM.wound(bundle[0], woundsList.length);
+
+  // Step 3: Combined Armour Saves
+  const svRolls = [], svTags = [], svNeeds = [];
+  let unsavedNormal = 0, unsavedCut = 0, anyFl = false, anyMg = false;
+  const contrib = {};
+  for (const m of woundsList) {
+    if (m.fl) anyFl = true;
+    if (m.mg) anyMg = true;
+    if (m.cut) {
+      unsavedCut++;
+      contrib[m.rt] = (contrib[m.rt] || 0) + 1;
+      continue;
+    }
+    const sv = saveTarget(kitS, t.tt, m.ap - (m.r === 6 ? m.baneX : 0), true, dRules, true);
+    if (sv > 6) {
+      unsavedNormal++;
+      contrib[m.rt] = (contrib[m.rt] || 0) + 1;
+    } else {
+      const sr = d6();
+      svRolls.push(sr); svTags.push(m.rt); svNeeds.push(sv);
+      if (sr === 1 || sr < sv) {
+        unsavedNormal++;
+        contrib[m.rt] = (contrib[m.rt] || 0) + 1;
+      }
+    }
+  }
+  if (mode !== 'turbo' && svRolls.length && typeof DICE_HOOK === 'function') {
+    await DICE_HOOK(svRolls, { title: `${t.name} armour saves`, step: `vs ${nameS(u)} (I${bundle[0].I})`, need: svNeeds[0], needs: svNeeds, tags: svTags, legend: legendHtml, roller: t.side, good: 'saved' });
+  }
+
+  const totalUnsaved = unsavedNormal + unsavedCut;
+  const genNote = contrib.gen ? ` · ♛ General contributed ${contrib.gen} wound${contrib.gen === 1 ? '' : 's'}` : '';
+  const summaryParts = Object.entries(contrib).map(([k, v]) => `${ROLE_LABEL[k] || k} ${v}`).join(', ');
+  log(`  ⚔ ${nameS(u)} (I${bundle[0].I} combined): ${allRolls.length} attacks → ${hitMeta.length} hits → ${woundsList.length} wounds → ${totalUnsaved} unsaved${summaryParts ? ` (${summaryParts})` : ''}${genNote}`, mode === 'turbo' ? 'hdr' : undefined);
+  await ANIM.save(bundle[0], woundsList.length - totalUnsaved);
+
+  G.hitM = anyMg;
+  let totalW = 0;
+  if (unsavedNormal > 0) {
+    const res = await applyWounds(t, unsavedNormal, anyFl, { skip: duelistOf(t) });
+    totalW += res.wounds; await ANIM.after(res);
+  }
+  if (unsavedCut > 0 && alive(t)) {
+    const res2 = await applyWounds(t, unsavedCut, anyFl, { skip: duelistOf(t), noRegen: true });
+    totalW += res2.wounds; await ANIM.after(res2);
+  }
+  G.hitM = false;
+  causes[u.side] = (causes[u.side] || 0) + totalW;
+  await curses(causes);
+  return totalW;
+}
 async function resolveAttacks(g, round, causes) {
   if (g.special) return SPECIAL[g.special](g, round, causes); const u = g.u, t = g.target, opp = g.duel; if (!alive(t) || (opp ? !duelAlive(G.duel) : othersLeft(t) < 1)) return 0; ANIM.duel(u, t); await ANIM.scene(g); G.striker = u;
   const lead = t.rf < 1 && !t.champ ? t.chars[0] : null, defProf = opp ? opp.prof : t.rf > 0 ? (t.bodyProf || t.prof) : t.champ ? (t.champProf || t.prof) : lead ? profOf(lead) : t.prof, defWS = opp ? opp.prof.ws : t.rf > 0 && t.bodyProf ? (t.crewProf ? t.crewProf.ws : 3) : defProf.ws, own = (n) => !g.mount && has(g.rules, n), charged = u.st.charged;
@@ -464,14 +648,14 @@ async function beforeBlows(us, decide) {
 async function autoHits(u, t, n, S, ap, o) { G.hitM = magicRules(u.rules); const q = await bigHits(u, t, n, S, ap, { fight: true, parry: true, ...o }); G.hitM = false; return q; }
 async function stomps(u, causes) {
   const r = rulesNow(u).find((x) => /^Stomp Attacks/i.test(x)); if (!r || !alive(u)) return; const Xs = (r.match(/\(([^)]*)\)/) || [0, '1'])[1];
-  for (const e of engagedWith(u)) { const t = unitById(e.uid); if (!t || !alive(t) || !(t.troop.inf || t.troop.cav) || othersLeft(t) < 1) continue; const Q = polyOf(t), k = modelSlots(u).filter((s) => polyDist(s.poly, Q) < .06).length; if (!k) continue; const n = k * (await ruleNumber(Xs, { title: `${nameS(u)}: stomp attacks`, roller: u.side })); log(`  ${u.name}: stomp attacks, ${n} automatic hit${n === 1 ? '' : 's'}.`); const res = await autoHits(u, t, n, clamp((u.prof.s || 3) + fxm(u, 's'), 1, 10), 0, { title: `${nameS(u)}: stomp attacks` }); causes[u.side] = (causes[u.side] || 0) + res.wounds; return; }
+  for (const e of engagedWith(u)) { const t = unitById(e.uid); if (!t || !alive(t) || !(t.troop.inf || t.troop.cav) || othersLeft(t) < 1) continue; const Q = polyOf(t), k = modelSlots(u).filter((s) => polyDist(s.poly, Q) < .06).length; if (!k) continue; const n = k * (await ruleNumber(Xs, { title: `${nameS(u)}: stomp attacks`, roller: u.side })); log(`  ${u.name}: stomp attacks, ${n} automatic hit${n === 1 ? '' : 's'}.`); const sBase = u.mountProf && u.mountProf.s ? u.mountProf.s : (u.prof.s || 3); const res = await autoHits(u, t, n, clamp(sBase + fxm(u, 's'), 1, 10), 0, { title: `${nameS(u)}: stomp attacks` }); causes[u.side] = (causes[u.side] || 0) + res.wounds; return; }
 }
 // ----- impact hits: each charging model that moved 3″ or more and touches the enemy -----
 async function impactHits(u, c, causes) {
   if (!u.st.charged || c.round !== 1 || (u.st.chargeIn || 0) < 3) return; const done = new Set(), R = rulesNow(u);
   for (const e of engagedWith(u)) {
-    const t = unitById(e.uid); if (!t || !alive(t)) continue; const Q = polyOf(t), B = new Map(); modelSlots(u).forEach((s, i) => { if (done.has(i) || polyDist(s.poly, Q) > 0.06) return; const ch = s.who.kind === 'char' ? u.chars[s.who.i] : null, rs = ch ? ch.rules : R, r = rs.find((x) => /^Impact Hits/i.test(x)); if (!r) return; done.add(i); const S = clamp((u.bodyProf ? u.bodyProf.s || 4 : (ch ? profOf(ch).s : u.prof.s) || 3) + Math.min(0, fxm(u, 's')), 1, 10), k = r.match(/\(([^)]*)\)/) ? r.match(/\(([^)]*)\)/)[1] : '1', ap = has(rs, 'Ogre Charge') ? -Math.max(rankBonus(u), has(rs, 'Bull Charge') ? 1 : 0) : has(rs, 'Bull-gors') || has(rs, 'Bull Charge') ? -1 : 0, key = k + '|' + S + '|' + ap; B.set(key, (B.get(key) || 0) + 1); }); if (!B.size) continue; ANIM.impact(u, t);
-    for (const [key, k] of B) { if (!alive(t) || othersLeft(t) < 1) break; const [f, St, ap] = key.split('|'), m = f.match(/^D(\d)(?:\+(\d))?/i); let n = 0; if (m) { const r = await rollShow(k, { title: `${nameS(u)}: impact hits`, step: `${f} hits${k > 1 ? ' each' : ''}`, roller: u.side, sum: m[1] === '6', plus: m[1] === '6' ? k * +(m[2] || 0) : undefined, third: m[1] === '3' }); n = sum(r.map((x) => (m[1] === '3' ? Math.ceil(x / 2) : x))) + k * +(m[2] || 0); } else n = k * (+f || 1); log(`  ${u.name}: impact hits (${f}${k > 1 ? ` × ${k} models` : ''}) = ${n} automatic hits${+ap ? `, AP ${ap}` : ''}.`); const res = await autoHits(u, t, n, +St, +ap, { title: `${nameS(u)}: impact hits`, parry: false }); causes[u.side] = (causes[u.side] || 0) + res.wounds; }
+    const t = unitById(e.uid); if (!t || !alive(t)) continue; const Q = polyOf(t), B = new Map(); modelSlots(u).forEach((s, i) => { if (done.has(i) || polyDist(s.poly, Q) > 0.06) return; const ch = s.who.kind === 'char' ? u.chars[s.who.i] : null, rs = ch ? ch.rules : R, r = rs.find((x) => /^Impact Hits/i.test(x)); if (!r) return; done.add(i); const S = clamp((u.bodyProf ? u.bodyProf.s || 4 : (ch ? (ch.mountProf && ch.mountProf.s ? ch.mountProf.s : profOf(ch).s) : (u.mountProf && u.mountProf.s ? u.mountProf.s : u.prof.s)) || 3) + Math.min(0, fxm(u, 's')), 1, 10), k = r.match(/\(([^)]*)\)/) ? r.match(/\(([^)]*)\)/)[1] : '1', ap = has(rs, 'Ogre Charge') ? -Math.max(rankBonus(u), has(rs, 'Bull Charge') ? 1 : 0) : has(rs, 'Bull-gors') || has(rs, 'Bull Charge') ? -1 : 0, key = k + '|' + S + '|' + ap; B.set(key, (B.get(key) || 0) + 1); }); if (!B.size) continue; ANIM.impact(u, t);
+    for (const [key, k] of B) { if (!alive(t) || othersLeft(t) < 1) break; const [fRaw, St, ap] = key.split('|'), f = fRaw.replace(/\s*[-–].*$/, '').trim(), m = f.match(/^(\d*)D(\d)(?:\+(\d+))?/i); let n = 0; if (m) { const nd = Math.max(1, +(m[1] || 1)), sides = +m[2], add = +(m[3] || 0), r = await rollShow(k * nd, { title: `${nameS(u)}: impact hits`, step: `${f} hits${k > 1 ? ' each' : ''}`, roller: u.side, sum: sides === 6, plus: sides === 6 ? k * add : undefined, third: sides === 3 }); n = sum(r.map((x) => (sides === 3 ? Math.ceil(x / 2) : x))) + k * add; } else n = k * (+f || 1); log(`  ${u.name}: impact hits (${f}${k > 1 ? ` × ${k} models` : ''}) = ${n} automatic hits${+ap ? `, AP ${ap}` : ''}.`); const res = await autoHits(u, t, n, +St, +ap, { title: `${nameS(u)}: impact hits`, parry: false }); causes[u.side] = (causes[u.side] || 0) + res.wounds; }
   }
 }
 // ===== Magic: eight lores and the spells of each army =====
@@ -567,7 +751,7 @@ const LORES = {
     S0('khsar', "Khsar's Incantation", 'enchant', 6, -1, 'friend', 5, 'One undead unit within his Command range may move once more after shooting this turn. With a casting total of 10 or more: all of them.', { cv2: 10, kin: /^Nehekharan Undead/i, rules: ['Reserve Move'], until: 'eot', allBig: 1 }),
     S0('usekhp', "Usekhp's Incantation", 'hex', 9, 15, 'foe', 7, '−1 Strength and −1 Toughness this turn.', { fx: { s: -1, t: -1 }, until: 'eot' }) ] },
   lustria: { name: 'Lore of Lustria', own: 1, col: [.3, 1.9, 1.6], spells: [
-    S0('apoth', 'Apotheosis', 'enchant', 10, 24, 'friend', 3, 'A wounded friendly character gets D3 Wounds back, and his unit causes Fear until your next turn. With a casting total of 12 or more: D3 + 1 and Terror.', { cv2: 12, any: 1, only: (t) => t.chars.some((c) => c.w < (c.prof.w || 1)) }),
+    S0('apoth', 'Apotheosis', 'enchant', 10, 24, 'friend', 3, 'A wounded friendly character gets D3 Wounds back, and his unit causes Fear until your next turn. With a casting total of 12 or more: D3 + 1 and Terror.', { cv2: 12, any: 1, only: (t) => t.chars.some((c) => c.w < (c.maxW || c.prof.w || 1)) }),
     S0('monsoon', 'Monsoon', 'vortex', 8, 15, 'spot', 6, 'A 5″ curtain of rain that wanders D6″ every turn. Nobody sees through it. Enemies it soaks are −1 to hit when they shoot this turn. Dangerous ground.', { until: 'rip', vort: { r: 2.5, risky: 1, blocks: 1, move: 'D6', foes: 1, wet: 1, look: 'rain' } }) ] },
   maw: { name: 'Lore of the Great Maw', own: 1, col: [1.8, .5, .2], spells: [
     S0('tooth', 'Toothcracker', 'enchant', 7, 12, 'friend', 8, 'One friendly unit gets +1 Toughness this turn, +2 with a casting total of 10 or more.', { cv2: 10, any: 1, fx: { t: 1 }, fx2: { t: 2 }, until: 'eot' }),
@@ -595,6 +779,22 @@ const WIZ = {
   astromancer: [['battle', 'elementalism', 'high', 'illusion']], 'daemonsmith-sorcerer': [['daemonology', 'dark', 'elementalism'], 'hashut'], 'daemonic-herald-of-tzeentch': [['daemonology', 'battle', 'dark', 'elementalism', 'illusion'], 'daemons'], butcher: [['battle', 'elementalism', 'illusion'], 'maw', { 2: 35 }], 'skink-priest': [['elementalism', 'battle', 'illusion'], 'lustria'], 'master-necromancer': [['necromancy', 'dark', 'illusion'], 'undeath', { 3: 0, 4: 30 }], 'grey-seer': [['dark', 'battle', 'daemonology', 'elementalism', 'illusion'], 'hornedrat', { 3: 0, 4: 30 }], sorceress: [['dark', 'battle', 'daemonology', 'elementalism', 'illusion'], 'naggaroth'], mage: [['high', 'battle', 'elementalism', 'illusion'], 'saphery'], spellsinger: [['elementalism', 'battle', 'high', 'illusion'], 'loren'], 'mortuary-priest': [['necromancy', 'elementalism', 'illusion'], 'nehekhara'], 'bray-shaman': [['daemonology', 'dark', 'elementalism'], 'beasts'], 'exalted-sorcerer': [['dark', 'battle', 'daemonology'], 'chaoslore'], damsel: [['battle', 'elementalism', 'illusion'], 'lady'], 'master-mage': [['battle', 'elementalism', 'illusion', 'dark', 'daemonology', 'necromancy']], 'orc-weirdboy': [['waaagh', 'battle', 'elementalism'], 'gork'],
 };
 WIZ['necromantic-acolyte'] = [['necromancy', 'dark', 'illusion'], 'undeath']; WIZ['warlock-engineer'] = [['battle', 'elementalism'], 'hornedrat'];
+Object.assign(WIZ, {
+  'daemonic-herald-of-nurgle': [['daemonology', 'dark', 'battle'], 'daemons', { 1: 30, 2: 60 }],
+  'vampire-count': [['dark', 'illusion', 'necromancy'], 'undeath', { 1: 30, 2: 60 }],
+  'wizard-lord': [['battle', 'elementalism', 'illusion', 'dark', 'daemonology', 'necromancy'], null, { 3: 0, 4: 30 }],
+  'prophetess': [['battle', 'elementalism', 'illusion'], 'lady', { 3: 0, 4: 30 }],
+  'outcast-wizard': [['battle', 'daemonology', 'dark', 'elementalism', 'illusion', 'necromancy'], null, { 1: 0, 2: 30 }],
+  'lady-élisse-duachaard': [['elementalism'], 'lady', { 3: 0, 4: 0 }],
+  'orc-weirdnob': [['waaagh', 'battle', 'elementalism'], 'gork', { 3: 0, 4: 30 }],
+  'goblin-oddnob': [['waaagh', 'battle', 'elementalism'], 'gork', { 3: 0, 4: 30 }],
+  'goblin-oddgit': [['waaagh', 'battle', 'elementalism'], 'gork', { 1: 0, 2: 30 }],
+  'night-goblin-oddnob': [['waaagh', 'battle', 'elementalism'], 'gork', { 3: 0, 4: 30 }],
+  'night-goblin-oddgit': [['waaagh', 'battle', 'elementalism'], 'gork', { 1: 0, 2: 30 }],
+  'ogdruz-swampdigga': [['waaagh', 'battle', 'elementalism'], 'gork', { 3: 0, 4: 30 }],
+  'troll-hag': [['waaagh', 'battle', 'elementalism'], 'gork', { 1: 0, 2: 30 }],
+  'warpfire-dragon': [['battle', 'daemonology', 'dark'], 'chaoslore', { 1: 0, 2: 30, 3: 60 }],
+});
 const SMALLWIZ = { 'master-necromancer': 'necromantic-acolyte', 'grey-seer': 'warlock-engineer' }; // small armies cannot pay for the great ones
 const wizInfo = (c) => { const w = WIZ[c.tpl] || [['battle']]; return { lores: w[0], own: w[1] || null }; };
 const wizCost = (tpl, level) => { const w = (WIZ[tpl] || [])[2] || { 2: 30 }; return w[level] || 0; };
@@ -602,7 +802,7 @@ const wizCost = (tpl, level) => { const w = (WIZ[tpl] || [])[2] || { 2: 30 }; re
 function drawSpells(c, lore) { const L = LORES[lore].spells.filter((s) => !s.sig).map((s) => s.id), out = []; for (let i = 0; i < c.wizard.level && L.length; i++) out.push(L.splice(Math.floor(RNG() * L.length), 1)[0]); c.wizard.lore = lore; c.wizard.spells = out; c.wizard.swap = null; return out; }
 const swapsFor = (c) => [...LORES[c.wizard.lore].spells.filter((s) => s.sig), ...(wizInfo(c).own ? LORES[wizInfo(c).own].spells : [])].filter((s) => !c.wizard.spells.includes(s.id));
 function swapSpell(c, out, into) { c.wizard.spells = c.wizard.spells.map((x) => (x === out ? into : x)); c.wizard.swap = into; }
-function autoSpells(c) { const I = wizInfo(c), lore = RNG() < .6 ? I.lores[0] : I.lores[Math.floor(RNG() * I.lores.length)]; drawSpells(c, lore); const w = (id) => SPELL.get(id).v + RNG() * 4, low = c.wizard.spells.map((id) => [w(id), id]).sort((a, b) => a[0] - b[0])[0], hi = swapsFor(c).map((s) => [w(s.id), s.id]).sort((a, b) => b[0] - a[0])[0]; if (hi && low && hi[0] > low[0]) swapSpell(c, low[1], hi[1]); }
+function autoSpells(c) { const I = wizInfo(c), lore = c.wizard && c.wizard.lore && I.lores.includes(c.wizard.lore) ? c.wizard.lore : (RNG() < .6 ? I.lores[0] : I.lores[Math.floor(RNG() * I.lores.length)]); drawSpells(c, lore); const w = (id) => SPELL.get(id).v + RNG() * 4, low = c.wizard.spells.map((id) => [w(id), id]).sort((a, b) => a[0] - b[0])[0], hi = swapsFor(c).map((s) => [w(s.id), s.id]).sort((a, b) => b[0] - a[0])[0]; if (hi && low && hi[0] > low[0]) swapSpell(c, low[1], hi[1]); }
 
 // ---------- wizards ----------
 const COMMAND_RANGE = 12;
@@ -857,6 +1057,68 @@ function giftTick(side) { for (const u of G.units) for (const c of u.chars) if (
 
 // ---------- profiles and points (Old World Builder, CC BY 4.0) ----------
 for (const [a, U] of Object.entries({"empire-of-man":{"great-cannon":{"id":"great-cannon","name":"Great Cannon {empire}","cat":"special","pts":125,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":3,"i":null,"a":null,"ld":null,"name":"Great Cannon"},{"m":4,"ws":3,"bs":3,"s":3,"t":3,"w":3,"i":3,"a":3,"ld":7,"name":"Gun Crew"}],"rules":"Skirmishers","equipment":[["Great cannon, Hand weapons",0,null,true]],"armor":[],"options":[],"command":[],"mounts":[]}},"dwarfen-mountain-holds":{"cannon":{"id":"cannon","name":"Cannon {dwarfs}","cat":"special","pts":95,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":7,"w":3,"i":null,"a":null,"ld":null,"name":"Cannon"},{"m":3,"ws":3,"bs":3,"s":3,"t":4,"w":3,"i":2,"a":3,"ld":9,"name":"Dwarf Crew"}],"rules":"Hatred (Orcs & Goblins), Magic Resistance (-1), Skirmishers, Stubborn","equipment":[["Cannon, Hand weapons",0,null,true]],"armor":[["Light armour",0,null,true]],"options":[],"command":[],"mounts":[]},"organ-gun":{"id":"organ-gun","name":"Organ Gun","cat":"rare","pts":115,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":7,"w":3,"i":null,"a":null,"ld":null,"name":"Organ Gun"},{"m":3,"ws":3,"bs":3,"s":3,"t":4,"w":3,"i":2,"a":3,"ld":9,"name":"Dwarf Crew"}],"rules":"Hatred (Orcs & Goblins), Magic Resistance (-1), Skirmishers, Stubborn","equipment":[["Organ gun {weapon}, Hand weapons",0,null,true]],"armor":[["Light armour",0,null,true]],"options":[],"command":[],"mounts":[]}},"high-elf-realms":{"eagle-claw-bolt-thrower":{"id":"eagle-claw-bolt-thrower","name":"Eagle-Claw Bolt Thrower","cat":"rare","pts":70,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":2,"i":null,"a":null,"ld":null,"name":"Eagle-Claw Bolt Thrower"},{"m":5,"ws":4,"bs":4,"s":3,"t":3,"w":2,"i":4,"a":2,"ld":8,"name":"Sea Guard Crew"}],"rules":"Elven Reflexes, Skirmishers, Valour of Ages","equipment":[["Repeater Bolt Thrower, Hand weapons",0,true,true]],"armor":[["Light armour",0,true,true]],"options":[],"command":[],"mounts":[]},"frostheart-phoenix-":{"id":"frostheart-phoenix-","name":"Frostheart Phoenix","cat":"rare","pts":205,"min":null,"tt":"MCr","profiles":[{"m":2,"ws":6,"bs":0,"s":6,"t":6,"w":5,"i":3,"a":4,"ld":8,"name":"Frostheart Phoenix"}],"rules":"Blizzard Aura, Close Order, Fear, Fly (9), Large Target, Stomp Attacks (2), Swiftstride","equipment":[["Wicked claws",0,null,true]],"armor":[["Full plate armour",0,null,true]],"options":[],"command":[],"mounts":[]}},"dark-elves":{"reaper-bolt-throwers":{"id":"reaper-bolt-throwers","name":"Reaper Bolt Thrower","cat":"rare","pts":80,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":2,"i":null,"a":null,"ld":null,"name":"Reaper Bolt Thrower"},{"m":5,"ws":4,"bs":4,"s":3,"t":3,"w":2,"i":4,"a":2,"ld":8,"name":"Dark Elf Crew"}],"rules":"Elven Reflexes, Hatred (High Elves), Skirmishers","equipment":[["Repeater bolt thrower, Hand weapons",0,true,true]],"armor":[["Light armour",0,true,true]],"options":[],"command":[],"mounts":[]},"war-hydra":{"id":"war-hydra","name":"War Hydra","cat":"rare","pts":200,"min":null,"tt":"Be","profiles":[{"m":6,"ws":4,"bs":0,"s":5,"t":5,"w":5,"i":3,"a":2,"ld":6,"name":"War Hydra"},{"m":6,"ws":4,"bs":null,"s":3,"t":null,"w":null,"i":4,"a":1,"ld":8,"name":"Beastmaster Handlers (x2)"}],"rules":"Close Order, Extra Attacks (+remaining Wounds), Immune to Psychology, Large Target, Monster Handlers, Regeneration (5+), Stomp Attacks (D3), Terror","equipment":[["Wicked claws, Serrated maws {renegade}, Fiery breath {dark elves}, Hand weapons, Whips",0,true,true]],"armor":[["5+",0,true,true]],"options":[],"command":[],"mounts":[]}},"wood-elf-realms":{"treeman":{"id":"treeman","name":"Treeman","cat":"rare","pts":215,"min":null,"tt":"Be","profiles":[{"m":5,"ws":6,"bs":4,"s":5,"t":6,"w":5,"i":2,"a":5,"ld":9,"name":"Treeman"}],"rules":"Armour Bane (1), Close Order, Flammable, Immune to Psychology, Large Target, Magical Attacks, Move Through Cover, Regeneration (5+), Stomp Attacks (D3), Stubborn, Terror, Timmm-berrr!, Tree Spirit, Tree Whack","equipment":[["Oaken fists, Strangleroots",0,null,true]],"armor":[["Full plate armour (Arboreal armour)",0,null,true]],"options":[],"command":[],"mounts":[]},"giant-eagle":{"id":"giant-eagle","name":"Great Eagle","cat":"rare","pts":60,"min":null,"tt":"MCr","profiles":[{"m":2,"ws":5,"bs":0,"s":4,"t":4,"w":3,"i":4,"a":3,"ld":6,"name":"Great Eagle"}],"rules":"Close Order, Fear, Fly (10), Stomp Attacks (1), Swiftstride","equipment":[["Wicked claws, Serrated maw",0,true,true]],"armor":[],"options":[],"command":[],"mounts":[]}},"skaven":{"warp-lightning-cannon":{"id":"warp-lightning-cannon","name":"Warp Lightning Cannon","cat":"rare","pts":110,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":4,"i":null,"a":null,"ld":null,"name":"Warp Lightning Cannon"},{"m":5,"ws":3,"bs":3,"s":3,"t":3,"w":3,"i":3,"a":3,"ld":6,"name":"Engineer & Crew"}],"rules":"Skirmishers","equipment":[["Warp Lightning Cannon {renegade}, Hand weapons",0,true,true]],"armor":[["Light armour",0,true,true]],"options":[],"command":[],"mounts":[]},"hell-pit-abomination":{"id":"hell-pit-abomination","name":"Hell Pit Abomination {renegade}","cat":"rare","pts":210,"min":null,"tt":"Be","profiles":[{"m":10,"ws":3,"bs":1,"s":6,"t":5,"w":6,"i":4,"a":4,"ld":8,"name":"Hell Pit Abomination","dice":"D6+1"}],"rules":"Abominable Attacks, Close Order, Immune to Psychology, Large Target, Magic Resistance (-1), Random Attacks, Random Movement, Regeneration (5+), Stomp Attacks (D3+1), Terror, Timmm-berrr!, Too Horrible to Die, Unbreakable","equipment":[["Warpstone claws",0,true,true]],"armor":[],"options":[],"command":[],"mounts":[]},"warlock-engineer":{"id":"warlock-engineer","name":"Warlock Engineer","cat":"characters","pts":35,"min":null,"tt":"RI","profiles":[{"m":5,"ws":3,"bs":3,"s":3,"t":3,"w":2,"i":4,"a":2,"ld":5,"name":"Warlock Engineer"}],"rules":"Lore of the Horned Rat {renegade}, Magical Attacks, Scurry Away, Verminous Valour, Warband, Warpstone Weapons","equipment":[["Hand weapon",0,null,true],["Hand weapon, Warplock musket",9,null,null],["Hand weapon, Warplock pistol",6,null,null]],"armor":[],"options":[],"command":[["General",0]],"mounts":[],"lores":["battle-magic","elementalism"]}},"vampire-counts":{"terrorgheist":{"id":"terrorgheist","name":"Terrorgheist","cat":"rare","pts":205,"min":null,"tt":"Be","profiles":[{"m":6,"ws":3,"bs":0,"s":5,"t":6,"w":6,"i":3,"a":4,"ld":4,"name":"Terrorgheist"}],"rules":"Close Order, Fly (9), Indomitable (1), Infested, Large Target, Necromantic Undead, Regeneration (5+), Stomp Attacks (D6), Swiftstride, Terror, Wailing Dirge {renegade}","equipment":[["Filth-encrusted talons, Rancid maw",0,true,true]],"armor":[["Calloused hide (light armour)",0,true,true]],"options":[],"command":[],"mounts":[]},"necromantic-acolyte":{"id":"necromantic-acolyte","name":"Necromantic Acolyte","cat":"characters","pts":60,"min":null,"tt":"RI","profiles":[{"m":4,"ws":3,"bs":3,"s":3,"t":3,"w":2,"i":3,"a":1,"ld":7,"name":"Necromantic Acolyte"}],"rules":"Level 1 (or 2) Wizard, Dark Vitality {renegade}, Indomitable (1), Invocation of Nehek, Lore of Undeath {renegade}, Necromantic Undead, Regeneration (5+)","equipment":[["Hand weapon",0,true,true]],"armor":[],"options":[],"command":[["General",0]],"mounts":[],"lores":["dark-magic","illusion","necromancy"]}},"tomb-kings-of-khemri":{"screaming-skull-catapult":{"id":"screaming-skull-catapult","name":"Screaming Skull Catapult","cat":"rare","pts":105,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":3,"i":null,"a":null,"ld":null,"name":"Screaming Skull Catapult"},{"m":4,"ws":2,"bs":2,"s":3,"t":3,"w":3,"i":2,"a":3,"ld":5,"name":"Skeleton Crew"}],"rules":"Dry as Dust, Indomitable (1), Nehekharan Undead, Regeneration (6+), Skirmishers","equipment":[["Screaming skull catapult {weapon}, Hand weapons",0,true,true]],"armor":[["Light armour",0,true,true]],"options":[],"command":[],"mounts":[]},"khemrian-warsphinx":{"id":"khemrian-warsphinx","name":"Khemrian Warsphinx","cat":"special","pts":175,"min":null,"tt":"Be","profiles":[{"m":6,"ws":4,"bs":null,"s":5,"t":6,"w":5,"i":1,"a":4,"ld":null,"name":"Khemrian Warsphinx"},{"m":null,"ws":3,"bs":3,"s":4,"t":null,"w":null,"i":3,"a":1,"ld":8,"name":"Tomb Guard Crew (x2)"}],"rules":"Arrows of Asaph, Cleaving Blow (Tomb Guard Crew only), Close Order, Howdah, Indomitable (2), Khopesh (Tomb Guard Crew only), Large Target, Nehekharan Undead, Regeneration (6+), Stomp Attacks (D3), Terror","equipment":[["Wicked claws (Warsphinx), Hand weapons (Tomb Guard Crew only), Cavalry spears (Tomb Guard Crew only), Shortbows (Tomb Guard Crew only)",0,true,true]],"armor":[["5+",0,null,true]],"options":[],"command":[],"mounts":[]}},"lizardmen":{"stegadon":{"id":"stegadon","name":"Stegadon","cat":"special","pts":215,"min":null,"tt":"Be","profiles":[{"m":6,"ws":3,"bs":null,"s":5,"t":6,"w":5,"i":2,"a":4,"ld":null,"name":"Stegadon"},{"m":null,"ws":2,"bs":3,"s":3,"t":null,"w":null,"i":4,"a":1,"ld":6,"name":"Skink Crew (x5)"}],"rules":"Close Order, Cold Blooded {renegade}, Howdah {renegade}, Immune to Psychology, Impact Hits (D3+1), Large Target, Poisoned Attacks (Javelins only), Stomp Attacks (D3+2), Stubborn, Terror","equipment":[["Hand weapons, Javelins, Great horns, Giant bow",0,null,true],["Hand weapons, Javelins, Great horns, Giant blowpipes",0,null,null]],"armor":[],"options":[],"command":[],"mounts":[]}},"ogre-kingdoms":{"ironblaster":{"id":"ironblaster","name":"Ironblaster","cat":"special","pts":185,"min":null,"tt":"HCh","profiles":[{"m":null,"ws":null,"bs":null,"s":5,"t":6,"w":5,"i":null,"a":null,"ld":null,"name":"Ironblaster"},{"m":null,"ws":3,"bs":3,"s":4,"t":null,"w":null,"i":2,"a":3,"ld":7,"name":"Leadbelcher (x1)"},{"m":null,"ws":2,"bs":3,"s":2,"t":null,"w":null,"i":3,"a":1,"ld":5,"name":"Gnoblar Scrapper (x1)"},{"m":6,"ws":3,"bs":null,"s":5,"t":null,"w":null,"i":2,"a":3,"ld":null,"name":"Rhinox (x1)"}],"rules":"Armour Bane (2 - Rhinox only), Close Order, Fear, First Charge, Impact Hits (D6+1), Large Target","equipment":[["Cannon of the Sky-titans {renegade}, Hand weapons",0,null,true]],"armor":[["4+",0,null,true]],"options":[],"command":[],"mounts":[]},"giant":{"id":"giant","name":"Giant","cat":"rare","pts":200,"min":null,"tt":"Be","profiles":[{"m":6,"ws":3,"bs":1,"s":6,"t":7,"w":6,"i":2,"a":5,"ld":10,"name":"Giant"}],"rules":"Close Order, Giant Attacks, Immune to Psychology, Large Target, Pick Up And..., Stomp Attacks (D6), Terror, Timmm-berrr!, Unbreakable","equipment":[["Giant's club",0,null,true]],"armor":[["Light armour (Calloused hide)",0,null,true]],"options":[],"command":[],"mounts":[]}},"warriors-of-chaos":{"hellcannon":{"id":"hellcannon","name":"Hellcannon","cat":"rare","pts":215,"min":null,"tt":"Be","profiles":[{"m":3,"ws":4,"bs":3,"s":5,"t":6,"w":5,"i":1,"a":5,"ld":4,"name":"Hellcannon"},{"m":3,"ws":4,"bs":null,"s":3,"t":null,"w":null,"i":2,"a":1,"ld":9,"name":"Chaos Dwarf Handlers (x3)"}],"rules":"Armour Bane (1), Caged Fury, Close Order, Ensorcelled Weapons, Immune to Psychology, Impact Hits (D6), Large Target, Monster Handlers, Regeneration (6+), Terror, Unbreakable, Warp-spawned","equipment":[["Doomfire, Hand weapons",0,null,true]],"armor":[["4+",0,null,true]],"options":[],"command":[],"mounts":[]},"warpfire-dragon":{"id":"warpfire-dragon","name":"Warpfire Dragon","cat":"rare","pts":375,"min":0,"tt":"Be","profiles":[{"m":6,"ws":6,"bs":0,"s":6,"t":6,"w":6,"i":3,"a":5,"ld":8,"name":"Warpfire Dragon"}],"rules":"Explosive Demise, Fire & Chaos, Fly (10), Large Target, Lore of Chaos, Magical Attacks, Magic Resistance (-2), Mark of Chaos Undivided, Regeneration (5+), Stomp Attacks (D6), Swiftstride, Terror, Warpfire Aura, Close Order","equipment":[["Wicked Claws, Warpfire Blast",0,null,true]],"armor":[["Full plate armour (Draconic scales)",0,null,true]],"options":[],"command":[],"mounts":[],"lores":["battle-magic","daemonology","dark-magic"]}},"daemons-of-chaos":{"bloodthirster":{"id":"bloodthirster","name":"Bloodthirster","cat":"characters","pts":355,"min":null,"tt":"Be","profiles":[{"m":8,"ws":10,"bs":5,"s":6,"t":6,"w":6,"i":7,"a":6,"ld":9,"name":"Bloodthirster"}],"rules":"Daemonic, Daemonic Charge, Daemon of Khorne, Fly (10), Furious Charge, Impact Hits (D3), Impetuous, Infernal Favour (2), Large Target, Magic Resistance (-2), Terror","equipment":[["Hand weapon",0,true,true]],"armor":[["Heavy armour",0,true,true]],"options":[],"command":[["General",0]],"mounts":[]}},"beastmen-brayherds":{"cygor":{"id":"cygor","name":"Cygor","cat":"rare","pts":205,"min":null,"tt":"Be","profiles":[{"m":7,"ws":2,"bs":1,"s":6,"t":6,"w":6,"i":3,"a":4,"ld":8,"name":"Cygor"}],"rules":"Close Order, Ghostsight, Immune to Psychology, Large Target, Soul-eater, Stomp Attacks (D3), Stubborn, Terror, Timmm-berrr!","equipment":[["Hand weapon (claws), Hurl attack",0,null,true]],"armor":[["Light armour (calloused hide)",0,null,true]],"options":[],"command":[],"mounts":[]}},"chaos-dwarfs":{"magma-cannon":{"id":"magma-cannon","name":"Magma Cannon","cat":"special","pts":125,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":3,"i":null,"a":null,"ld":null,"name":"Magma Cannon"},{"m":3,"ws":3,"bs":3,"s":3,"t":4,"w":3,"i":2,"a":3,"ld":9,"name":"Chaos Dwarf Crew"}],"rules":"Blackshard Armour, Skirmishers","equipment":[["Fire thrower, Hand weapons",0,true,true]],"armor":[["Heavy armour",0,true,true]],"options":[],"command":[],"mounts":[]},"hellcannon":{"id":"hellcannon","name":"Hellcannon","cat":"rare","pts":215,"min":null,"tt":"Be","profiles":[{"m":3,"ws":4,"bs":3,"s":5,"t":6,"w":5,"i":1,"a":5,"ld":4,"name":"Hellcannon"},{"m":3,"ws":4,"bs":null,"s":3,"t":null,"w":null,"i":2,"a":1,"ld":9,"name":"Chaos Dwarf Handlers (x3)"}],"rules":"Armour Bane (1), Caged Fury, Close Order, Ensorcelled Weapons, Immune to Psychology, Impact Hits (D6), Large Target, Monster Handlers, Regeneration (6+), Terror, Unbreakable, Warp-spawned","equipment":[["Doomfire, Hand weapons",0,null,true]],"armor":[["4+",0,null,true]],"options":[],"command":[],"mounts":[]}},"grand-cathay":{"cathayan-grand-cannon":{"id":"cathayan-grand-cannon","name":"Cathayan Grand Cannon","cat":"special","pts":130,"min":null,"tt":"WM","profiles":[{"m":null,"ws":null,"bs":null,"s":null,"t":6,"w":3,"i":null,"a":null,"ld":null,"name":"Grand Cannon"},{"m":4,"ws":3,"bs":3,"s":3,"t":3,"w":3,"i":3,"a":3,"ld":7,"name":"Cathayan Artillery Crew (x3)"}],"rules":"Skirmishers","equipment":[["Grand cannon, Hand weapons",0,null,true]],"armor":[["Light armour",0,null,true]],"options":[],"command":[],"mounts":[]},"cathayan-sentinel":{"id":"cathayan-sentinel","name":"Cathayan Sentinel","cat":"rare","pts":230,"min":null,"tt":"Be","profiles":[{"m":6,"ws":5,"bs":1,"s":6,"t":6,"w":6,"i":3,"a":3,"ld":10,"name":"Cathayan Sentinel"}],"rules":"Close Order, Immune to Psychology, Implacable, Large Target, Stomp Attacks (D3+1), Terror, Timmm-berrr!, Unbreakable","equipment":[["Hand weapons, Great blade",0,null,true]],"armor":[["Heavy armour (Terracotta armour)",0,null,true]],"options":[],"command":[],"mounts":[]}}})) Object.assign(UNIT_DATA[a], U);
+// Inherit troop type and profiles for Empire Knightly Order sub-variants missing them in UNIT_DATA
+{
+  const emp = UNIT_DATA['empire-of-man'];
+  if (emp) {
+    const bases = [
+      ['demigryph-knights', /^demigryph-knights-/],
+      ['inner-circle-knights', /^inner-circle-knights-/],
+      ['empire-knights', /^empire-knights-/],
+    ];
+    for (const [k, u] of Object.entries(emp)) {
+      if (u.tt && u.profiles && u.profiles.length) continue;
+      for (const [srcKey, re] of bases) {
+        if (re.test(k) && emp[srcKey]) {
+          u.tt = emp[srcKey].tt;
+          u.profiles = JSON.parse(JSON.stringify(emp[srcKey].profiles));
+          break;
+        }
+      }
+    }
+    // Complete remaining Empire units missing profiles/troop types
+    if (emp['mortar']) {
+      emp['mortar'].tt = 'WM';
+      emp['mortar'].profiles = [
+        { m: null, ws: null, bs: null, s: null, t: 6, w: 3, i: null, a: null, ld: null, name: 'Mortar' },
+        { m: 4, ws: 3, bs: 3, s: 3, t: 3, w: 3, i: 3, a: 3, ld: 7, name: 'Gun Crew' },
+      ];
+    }
+    if (emp['steam-tank']) {
+      emp['steam-tank'].tt = 'Be';
+      emp['steam-tank'].profiles = [
+        { m: 6, ws: 3, bs: 3, s: 6, t: 6, w: 10, i: 3, a: 3, ld: 10, name: 'Steam Tank' },
+      ];
+    }
+  }
+  const orcs = UNIT_DATA['orc-and-goblin-tribes'];
+  if (orcs) {
+    // Complete remaining Orc & Goblin units missing profiles/troop types
+    if (orcs['goblin-wolf-chariot']) {
+      orcs['goblin-wolf-chariot'].tt = 'LCh';
+      orcs['goblin-wolf-chariot'].profiles = [
+        { m: null, ws: null, bs: null, s: 4, t: 4, w: 3, i: null, a: null, ld: null, name: 'Goblin Wolf Chariot' },
+        { m: null, ws: 2, bs: 3, s: 3, t: null, w: null, i: 2, a: 1, ld: 5, name: 'Goblin Crew (x2)' },
+        { m: 9, ws: 3, bs: null, s: 3, t: null, w: null, i: 3, a: 1, ld: null, name: 'Giant Wolf (x2)' },
+      ];
+    }
+    if (orcs['snotling-pump-wagon']) {
+      orcs['snotling-pump-wagon'].tt = 'LCh';
+      orcs['snotling-pump-wagon'].profiles = [
+        { m: 7, ws: 2, bs: 2, s: 4, t: 4, w: 3, i: 3, a: 3, ld: 4, name: 'Snotling Pump Wagon' },
+      ];
+      if (!/Random Movement/i.test(orcs['snotling-pump-wagon'].rules)) orcs['snotling-pump-wagon'].rules += ', Random Movement';
+    }
+    if (orcs['fanatics']) {
+      orcs['fanatics'].tt = 'RI';
+      orcs['fanatics'].min = 1;
+      orcs['fanatics'].profiles = [
+        { m: 7, ws: 0, bs: 0, s: 5, t: 3, w: 1, i: 5, a: 3, ld: 4, name: 'Night Goblin Fanatic', dice: 'D6' },
+      ];
+      orcs['fanatics'].rules = 'Immune to Psychology, Random Attacks, Random Movement, Skirmishers, Unbreakable';
+    }
+  }
+}
 // ---------- the armies bring their big pieces ----------
 {
   const L = READY_LISTS, drop = (k, ...ts) => { for (const t of ts) { const i = L[k].units.map((e) => e.tpl).lastIndexOf(t); if (i >= 0) L[k].units.splice(i, 1); } }, size = (k, t, n, files) => { const e = L[k].units.find((x) => x.tpl === t); if (e) { e.size = n; if (files) e.files = files; } }, big = (tpl, label, base, o = {}) => ({ tpl, size: 1, files: 1, base, label, ...o }), add = (k, ...es) => L[k].units.push(...es);

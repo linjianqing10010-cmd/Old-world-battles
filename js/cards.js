@@ -196,7 +196,9 @@ const ABILITY = {
   'Da Boyz': [true, 'Only matters when an army list is written.'],
   'Loner': [true, 'Only matters when an army list is written.'],
   'Motley Crew': [true, 'Only matters when an army list is written.'],
-  'Arcane Vassal': [true, 'Lets a Slann cast through him. There is no Slann in this army.'],
+  'Ethereal': [true, 'Cannot be wounded by ordinary (non-magical) attacks.'],
+  'Rune Lore': [true, 'Strikes the Rune of Wrath & Ruin in the shooting phase (24″ magical bolt).'],
+  'Arcane Vassal': [false, 'Lets a Slann cast through him (not wired yet).'],
   'Brayhorn': [true, 'Only matters for ambushers. There are none in this army.'],
   'King\'s Guard': [false, 'Its soldiers may take up challenges for their lord.'],
   'Royal Guard': [false, 'Its soldiers may take up challenges for their lord.'],
@@ -216,8 +218,23 @@ function composition(u) {
 }
 function weaponText(k) { const W = WEAPONS[k], t = []; if (W.mode) return `<b>${W.name}</b>: range ${W.min ? W.min + ' to ' : ''}${W.range}″${W.rs ? `, Strength ${W.rs}${W.rs2 ? ` (${W.rs2} in the middle)` : ''}, Armour Piercing ${W.ap}` : ''}${W.bane ? `, Armour Bane ${W.bane}` : ''}${W.mw ? `, ${W.mw} Wounds a hit` : ''}. ${MODE[W.mode](W)}${W.free || W.breath ? '' : ' It cannot shoot in a turn it moved. A ✸ on the artillery die is a misfire.'}`; if (W.range) { t.push(`range ${W.range}″`, `Strength ${W.rs === 'S' ? 'of the shooter' : W.rs === 'S+1' ? 'of the shooter +1' : W.rs}`); if (W.dice) t.push(`${W.dice} shots`); else if (W.shots) t.push(`${W.shots} shots`); if (W.mw) t.push(`${W.mw} Wounds a hit`); if (W.steady) t.push('no penalty for long range, several shots or Stand & Shoot'); if (W.heavy) t.push('cannot shoot after moving, nor Stand & Shoot'); if (W.venom) t.push('poisoned'); if (W.flaming) t.push('burning'); if (W.burst) t.push('a 1 to hit may kill the shooter'); if (W.near) t.push(`or scatter shot: ${W.near.range}″, Strength ${W.near.rs}, D3 hits each`); if (W.volley) t.push('ranks behind shoot too when it did not move'); if (W.quick) t.push('no penalty for moving'); if (W.run) t.push('can be thrown after a march'); if (W.ponderous) t.push('−2 to hit after moving'); } else { if (W.s) t.push(`+${W.s} Strength`); if (W.sCharge) t.push(`+${W.sCharge} Strength on the charge`); if (W.apCharge) t.push(`Armour Piercing ${W.apCharge} on the charge`); if (W.strikeLast) t.push('strikes last'); if (W.chargeOnly) t.push('only in the turn it charges, and one more rank fights'); else if (W.extraRank) t.push(W.noSupportOnCharge ? 'one more rank fights when it did not charge' : 'one more rank fights'); if (W.firstVsCharge) t.push('strikes first against chargers'); if (W.extraA) t.push('+1 Attack'); if (W.mw) t.push(`${W.mw} Wounds a hit`); if (W.venom) t.push('poisoned'); if (W.rot) t.push('no regeneration against it'); } if (W.magic) t.push('magical'); if (W.ap) t.push(`Armour Piercing ${W.ap}`); if (W.bane) t.push(`Armour Bane ${W.bane}`); return `<b>${W.name}</b>${t.length ? ': ' + t.join(', ') : ''}`; }
 function unitCard(u) {
-  const row = (p, x = '') => (p ? `<tr><td>${p.name}${x}</td>${['m', 'ws', 'bs', 's', 't', 'w', 'i', 'a', 'ld'].map((k) => `<td>${p[k] == null ? '–' : p[k]}</td>`).join('')}</tr>` : ''); const rows = [row(u.bodyProf || u.prof)]; if (u.champ && u.champProf) rows.push(row(u.champProf)); for (const q of u.crews || []) rows.push(row(q.prof)); if (u.mountProf) rows.push(row(u.mountProf));
-  for (const c of u.chars) { rows.push(row(profOf(c), ` <span class="tag">${c.w} Wound${c.w === 1 ? '' : 's'} left</span>`)); if (c.mountProf) rows.push(row(c.mountProf)); }
+  const row = (p, x = '', cls = '') => (p ? `<tr${cls ? ` class="${cls}"` : ''}><td>${p.name}${x}</td>${['m', 'ws', 'bs', 's', 't', 'w', 'i', 'a', 'ld'].map((k) => `<td>${p[k] == null ? '–' : p[k]}</td>`).join('')}</tr>` : ''); const rows = [];
+  if (u.rf === 0 && u.chars.length === 1) {
+    const c = u.chars[0];
+    rows.push(row(profOf(c), ` <span class="tag">${c.w}/${c.maxW || c.prof.w} W</span>`));
+    if (c.mountProf) rows.push(row(c.mountProf, ' <span class="muted small">(mount)</span>'));
+    if (c.combinedProf) rows.push(row({ ...c.combinedProf, name: 'Combined (effective)' }, ` <span class="tag">${c.combinedProf.save > 6 ? 'No Sv' : c.combinedProf.save + '+ Sv'}</span>`, 'mount-comb'));
+  } else {
+    rows.push(row(u.bodyProf || u.prof));
+    if (u.champ && u.champProf) rows.push(row(u.champProf));
+    for (const q of u.crews || []) rows.push(row(q.prof));
+    if (u.mountProf) rows.push(row(u.mountProf));
+    for (const c of u.chars) {
+      rows.push(row(profOf(c), ` <span class="tag">${c.w}/${c.maxW || c.prof.w} W</span>`));
+      if (c.mountProf) rows.push(row(c.mountProf, ' <span class="muted small">(mount)</span>'));
+      if (c.combinedProf) rows.push(row({ ...c.combinedProf, name: 'Combined' }, ` <span class="tag">${c.combinedProf.save > 6 ? 'No Sv' : c.combinedProf.save + '+ Sv'}</span>`, 'mount-comb'));
+    }
+  }
   const sv = saveTarget(u.kit, u.tt, 0, false, u.rules, false), svc = saveTarget(u.kit, u.tt, 0, true, u.rules, true), lost = u.startModels - modelCount(u), W = [...new Set([ccWeapon(u.kit), ...(u.kit.maw ? [u.kit.maw] : []), ...u.kit.ranged])], all = [...new Set([...u.rules, ...u.chars.flatMap((c) => c.rules), ...TROOP[u.tt].rules])].map((r) => [r, abilityInfo(r)]), on = all.filter((x) => x[1][0]), off = all.filter((x) => !x[1][0]); const S = (n) => (n > 6 ? 'none' : n + '+');
   const spells = castersIn(u).map((c) => `<h4>${c.name}: ${c.bound ? 'spell' : LORES[c.wizard.lore].name}</h4><ul>${spellsOf(c).map((s) => `<li><b>${s.name}</b>${s.cv ? ` (${s.cv}+)` : ''}: ${s.desc} <span class="muted">Cast ${WHEN[PHASE[s.type]] === 'now' ? 'at the start of your turn' : WHEN[PHASE[s.type]]}.</span></li>`).join('')}</ul>`).join(''), gifts = u.chars.filter((c) => c.gifts && c.gifts.length).map((c) => `<li><b>${c.name}</b>: ${c.gifts.map((g) => fxText({ [g.k]: g.n })).join(', ')}</li>`).join(''), magic = fxLines(u) || gifts ? `<h4>At work on this unit</h4>${fxLines(u)}${gifts ? `<ul>${gifts}</ul>` : ''}` : '';
   return `<div class="uhead"><div><b>${solo(u) ? `${countOf(u)} of ${fullOf(u)} Wounds left` : `${modelCount(u)} models`}</b>${lost && !solo(u) ? ` <span class="bad">(${lost} lost)</span>` : ''}<br>${composition(u).join(', ')}<br><span class="muted">${u.troop.name} · ${u.points} points</span></div></div>

@@ -13,9 +13,9 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
 
   // ---------- start-up ----------
   const MOODS = [
-    { name: 'golden evening', sun: '#ffd9a6', si: 2.35, az: -2.25, el: .52, top: '#3d5a7d', hor: '#d9b98a', fog: '#c2a888', amb: '#b9c6da', gr: '#5a4a30', ai: .50, fd: .0062, exp: .91 },
-    { name: 'cold morning', sun: '#ffeedd', si: 2.2, az: -.95, el: .62, top: '#4e6c8f', hor: '#c4ccd2', fog: '#aeb6ba', amb: '#c5d3e2', gr: '#4d4a38', ai: .62, fd: .0075, exp: 1.02 },
-    { name: 'storm light', sun: '#e8dcc6', si: 1.9, az: -2.6, el: .72, top: '#2f3b48', hor: '#9a9c98', fog: '#7f8684', amb: '#aab6c4', gr: '#3f3c30', ai: .66, fd: .0085, exp: 1.04 }];
+    { name: 'golden evening', sun: '#ffd396', si: 2.55, az: -2.22, el: .48, top: '#335076', hor: '#dfba84', fog: '#c4a67f', amb: '#b4c6de', gr: '#4e3f27', ai: .44, fd: .0066, exp: .93 },
+    { name: 'cold morning', sun: '#ffeedd', si: 2.3, az: -.95, el: .58, top: '#466790', hor: '#c8d0d6', fog: '#aeb8be', amb: '#c5d4e6', gr: '#454330', ai: .54, fd: .0078, exp: 1.02 },
+    { name: 'storm light', sun: '#e8dcc6', si: 2.05, az: -2.58, el: .68, top: '#273444', hor: '#989d98', fog: '#7c8482', amb: '#a4b2c2', gr: '#373528', ai: .58, fd: .0088, exp: 1.05 }];
   let mood = MOODS[0];
   V3.boot = async function (step = () => {}) { // libraries, animations and scenery shared by every battle
     if (V3.booted) return V3.booted; return (V3.booted = (async () => {
@@ -27,7 +27,7 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
 			shadow = mix( mix( texture2DCompare( shadowMap, sB, shadowCoord.z ), texture2DCompare( shadowMap, sB + vec2( sT.x, 0.0 ), shadowCoord.z ), sF.x ), mix( texture2DCompare( shadowMap, sB + vec2( 0.0, sT.y ), shadowCoord.z ), texture2DCompare( shadowMap, sB + sT, shadowCoord.z ), sF.x ), sF.y );
 		#elif defined( SHADOWMAP_TYPE_PCF )`);
       renderer = new T.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' }); renderer.domElement.addEventListener('webglcontextrestored', () => { mapSeed = null; sceneryAt = null; ovDirty = true; MAPSEED = null; V3.dirty(); }); /* a phone may drop the 3D memory while the app is in the background: paint the ground again */ if (!renderer.capabilities.isWebGL2) throw new Error('This browser has no WebGL 2'); renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; { const sm = renderer.shadowMap, r0 = sm.render; sm.render = function (a, b, d) { if (!sm.needsUpdate) return; for (const c of crowds.values()) c.shade(true); r0.call(this, a, b, d); for (const c of crowds.values()) c.shade(false); }; }
-      await Promise.all([FIG.loadAnims().then(() => step(1)), FIG.loadArmy('world').then(() => step(1)), ...['grass', 'dry', 'dirt', 'rock', 'wood', 'field'].map((n) => FIG.loadTex(`t/${n}.webp`, true).then((t) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; TX[n] = t; step(1); }))]); init();
+      await Promise.all([FIG.loadAnims().then(() => step(1)), FIG.loadArmy('world').then(() => step(1)), ...['grass', 'dry', 'dirt', 'rock', 'wood', 'field'].map((n) => FIG.loadTex(`t/${n}.webp`, true).then((t) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; TX[n] = t; step(1); }))]); init(); if (typeof WorldGLB !== 'undefined') await WorldGLB.init(renderer); if (typeof UnitAssets !== 'undefined') await UnitAssets.init(); if (window.MIAO_YING_PRELOAD) await window.MIAO_YING_PRELOAD();
     })().catch((e) => { V3.booted = null; V3.failed = true; throw e; }));
   };
   V3.steps = 9;
@@ -109,7 +109,7 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
   vec2 rip(vec2 u) { const float e = 0.006; return vec2(texture2D(tN, u + vec2(e, 0.0)).b - texture2D(tN, u - vec2(e, 0.0)).b, texture2D(tN, u + vec2(0.0, e)).b - texture2D(tN, u - vec2(0.0, e)).b); }\n` + s.fragmentShader.replace('#include <map_fragment>', `vec2 p = vW.xz; float fd = length(vViewPosition); vec2 w = rip(p * 0.09 + uTime * vec2(0.006, 0.004)) + 0.8 * rip(p * 0.15 - uTime * vec2(0.005, 0.008)) + 0.5 * rip(p * 0.31 + uTime * vec2(-0.009, 0.007)) * clamp(20.0 / fd, 0.0, 1.0); float wa = 0.34 * clamp(30.0 / (8.0 + fd), 0.25, 1.0); wN = normalize(vec3(-w.x * wa, 1.0, -w.y * wa)); sh0 = smoothstep(0.0, 0.05, vD); float dp = smoothstep(0.02, 0.23, vD); diffuseColor.rgb = mix(vec3(0.13, 0.13, 0.075), vec3(0.018, 0.050, 0.050), dp); diffuseColor.a = sh0 * mix(0.55, 0.95, dp);`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);')
         .replace('#include <output_fragment>', `vec3 Vw = normalize(uCam - vW); float lit = clamp(dot(reflectedLight.directDiffuse, vec3(1.0)) / (dot(diffuseColor.rgb, vec3(1.0)) * 0.35 + 1e-4), 0.0, 1.0); vec3 Rw = reflect(-Vw, wN); Rw.y = abs(Rw.y); float fr = 0.035 + 0.75 * pow(1.0 - max(dot(Vw, wN), 0.0), 4.0); vec3 skc = mix(uHor, uTop, pow(clamp(Rw.y, 0.0, 1.0), 0.5)) * 0.9; float gl = pow(max(dot(Rw, uSun), 0.0), 260.0);
-  outgoingLight = mix(outgoingLight, skc, fr) + uSC * min(gl * 2.2, 0.9) * lit; float fo = (1.0 - smoothstep(0.012, 0.05, vD + (texture2D(tN, p * 0.35 + uTime * 0.01).r - 0.5) * 0.05)) * 0.16; outgoingLight += vec3(0.75, 0.78, 0.72) * fo; diffuseColor.a = max(diffuseColor.a, sh0 * min(1.0, fr + gl)); \n#include <output_fragment>`); }; m.customProgramCacheKey = () => 'water4'; water = new T.Mesh(g, m); water.receiveShadow = true; water.renderOrder = 1; scene.add(water);
+  outgoingLight = mix(outgoingLight, skc, fr) + uSC * min(gl * 2.4, 0.95) * lit; float fo = (1.0 - smoothstep(0.015, 0.085, vD + (texture2D(tN, p * 0.42 + uTime * 0.012).r - 0.5) * 0.065)) * 0.28; outgoingLight += vec3(0.84, 0.86, 0.78) * fo; diffuseColor.a = max(diffuseColor.a, sh0 * min(1.0, fr + gl)); \n#include <output_fragment>`); }; m.customProgramCacheKey = () => 'water5'; water = new T.Mesh(g, m); water.receiveShadow = true; water.renderOrder = 1; scene.add(water);
   }
 
   // ---------- scenery ----------
@@ -121,13 +121,37 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
       if (f.kind === 'wood') { for (const t of f.trees.slice(0, 26)) add(pick(trees), t.x, t.y, .62 + t.r * .38, null, true); for (let i = 0; i < 9; i++) { const a = R() * TAU, d = Math.sqrt(R()) * f.r; add(R() < .5 ? 'fern' : 'bush0', f.c.x + Math.cos(a) * d, f.c.y + Math.sin(a) * d, .8 + R() * .5, null, true); } add('rock1', f.c.x + f.r * .5, f.c.y + f.r * .4, .9); }
       if (f.kind === 'house') { add('house', f.c.x, f.c.y, 1, -f.a); add('barrel', f.c.x + 1.75 * Math.cos(f.a) - .5 * Math.sin(f.a), f.c.y + 1.75 * Math.sin(f.a) + .5 * Math.cos(f.a), 1); for (const [dx, dy, r] of [[2.3, .9, 1.4], [-2.2, 1.0, 1.7]]) add('fence', f.c.x + dx * Math.cos(f.a) - dy * Math.sin(f.a), f.c.y + dx * Math.sin(f.a) + dy * Math.cos(f.a), 1, -f.a + r); }
       if (f.kind === 'field') for (const [u, v, r, L] of [[0, -.5, 0, f.w], [0, .5, 0, f.w], [-.5, 0, Math.PI / 2, f.h], [.5, 0, Math.PI / 2, f.h]]) { const n = Math.max(1, Math.round(L / 2.2)); for (let i = 0; i < n; i++) { if (R() < .22) continue; const s = (i + .5) / n - .5, lx = r ? u * f.w : s * f.w, ly = r ? s * f.h : v * f.h; add('fence', f.c.x + lx * Math.cos(f.a) - ly * Math.sin(f.a), f.c.y + lx * Math.sin(f.a) + ly * Math.cos(f.a), 1, -f.a + r); } }
-      if (f.kind === 'hill') { add('rock0', f.c.x - f.r * .7, f.c.y + f.r * .5, 1.5 + R()); add('rock1', f.c.x + f.r * .85, f.c.y - f.r * .2, 1.2 + R()); if (R() < .6) add('ruin', f.c.x + f.r * .15, f.c.y - f.r * .25, .9); }
+      if (f.kind === 'hill') { add('rock0', f.c.x - f.r * .7, f.c.y + f.r * .5, 1.5 + R()); add('rock1', f.c.x + f.r * .85, f.c.y - f.r * .2, 1.2 + R()); add('rock2', f.c.x - f.r * .3, f.c.y - f.r * .65, 1.1 + R() * .7); if (R() < .75) add('ruin', f.c.x + f.r * .15, f.c.y - f.r * .25, .95); }
+      if (f.kind === 'river') {
+        for (let i = 1; i < f.pts.length; i++) {
+          const a = f.pts[i - 1], b = f.pts[i], ang = Math.atan2(b.y - a.y, b.x - a.x);
+          for (let s = 0; s < 3; s++) {
+            const k = (s + R() * .7) / 3, rx = lerp(a.x, b.x, k), ry = lerp(a.y, b.y, k), side = R() < .5 ? 1 : -1;
+            const bx = rx - Math.sin(ang) * side * (f.w / 2 + .35 + R() * .55), by = ry + Math.cos(ang) * side * (f.w / 2 + .35 + R() * .55);
+            add(R() < .45 ? 'fern' : R() < .7 ? 'bush0' : pick(['rock0', 'rock2', 'rock3']), bx, by, .55 + R() * .55, null, true);
+          }
+        }
+        // Stone ford / stepping rocks where the road or centreline crosses the river
+        const mid = f.pts[Math.floor(f.pts.length / 2)];
+        if (mid) for (let k = -2; k <= 2; k++) add(pick(['rock1', 'rock3']), mid.x + k * .55 + (R() - .5) * .3, mid.y + (R() - .5) * .9, .55 + R() * .35);
+      }
+      if (f.kind === 'pond') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + R() * .35; add(R() < .5 ? 'fern' : pick(['rock0', 'rock2', 'bush0']), f.c.x + Math.cos(a) * f.r * 1.05, f.c.y + Math.sin(a) * f.r * .88, .55 + R() * .45, null, true); }
       if (f.kind === 'rocks') for (const r of f.list) if (!wet(r.x, r.y)) add(pick(['rock0', 'rock1', 'rock2', 'rock3']), r.x, r.y, r.r * 2.1);
     }
-    for (let i = 0; i < 14; i++) { const x = R() * TABLE_W, y = R() * TABLE_H; if (!wet(x, y) && !onRoad(x, y)) add(R() < .7 ? 'bush1' : 'bush0', x, y, .7 + R() * .5, null, true); }
+    // Roadside storytelling clutter (fences, boulders, ruins, fallen dead wood)
+    for (let i = 0; i < rp.length; i += 6) {
+      const q = rp[i], side = R() < .5 ? 1 : -1, ox = q.x + (R() - .5) * 1.4, oy = q.y + side * (1.8 + R() * 1.4);
+      if (outside(ox, oy) > 0 || wet(ox, oy, .5)) continue;
+      const roll = R();
+      if (roll < .35) add('fence', ox, oy, .95, R() * Math.PI);
+      else if (roll < .55) add('rock2', ox, oy, .5 + R() * .45);
+      else if (roll < .72) add('bush1', ox, oy, .55 + R() * .4, null, true);
+      else if (roll < .84) add('barrel', ox, oy, .95);
+    }
+    for (let i = 0; i < 22; i++) { const x = R() * TABLE_W, y = R() * TABLE_H; if (!wet(x, y) && !onRoad(x, y)) add(R() < .62 ? 'bush1' : R() < .82 ? 'bush0' : 'fern', x, y, .65 + R() * .55, null, true); }
     for (let i = 0; i < 300; i++) { const x = -60 + R() * (TABLE_W + 120), y = -55 + R() * (TABLE_H + 110), o = outside(x, y); if (o < 3.5 || (rp.length && Math.abs(y - (x < 0 ? rp[0].y : rp[rp.length - 1].y)) < 3 && (x < 0 || x > TABLE_W))) continue; const d = N1(x * .06 + 3, y * .06 + 8); if (o < 45 && d < .42 && R() < .8) continue; add(pick(trees), x, y, 1.0 + R() * .55, null, false); }
     for (let i = 0; i < 24; i++) { const a = R() * TAU, x = TABLE_W / 2 + Math.cos(a) * (40 + R() * 16), y = TABLE_H / 2 + Math.sin(a) * (30 + R() * 14); if (outside(x, y) > 2.5) add(pick(['rock0', 'rock1', 'dead0', 'dead1', 'bush0']), x, y, 1 + R() * 1.4); }
-    for (let i = 0; i < 9000; i++) { const x = R() * (TABLE_W + 12) - 6, y = R() * (TABLE_H + 12) - 6; if (N2(x * .16, y * .16) < .30 || wet(x, y) || onRoad(x, y, .1)) continue; const w = F.some((f) => f.kind === 'field' && Math.hypot(f.c.x - x, f.c.y - y) < f.r); if (w) continue; tufts.push({ f: R() < .45 ? 'grass0' : R() < .6 ? 'grass2' : 'grass1', x, y, h: heightAt(x, y), s: .55 + R() * .75, yaw: R() * TAU, rnd: R() }); }
+    for (let i = 0; i < 11500; i++) { const x = R() * (TABLE_W + 12) - 6, y = R() * (TABLE_H + 12) - 6; if (N2(x * .16, y * .16) < .28 || wet(x, y) || onRoad(x, y, .1)) continue; const w = F.some((f) => f.kind === 'field' && Math.hypot(f.c.x - x, f.c.y - y) < f.r); if (w) continue; tufts.push({ f: R() < .42 ? 'grass0' : R() < .68 ? 'grass2' : 'grass1', x, y, h: heightAt(x, y), s: .55 + R() * .82, yaw: R() * TAU, rnd: R() }); }
     for (const [k, c] of crowds) if (!k.startsWith('world/')) c.begin();
   }
   const q0 = (v, c, r) => (v - c) / r;
@@ -140,20 +164,117 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
 
   // ---------- which figure stands for which model ----------
   const VAR = [['/spear', /spear/i], ['/crossbow', /crossbow/i], ['/halberd', /halberd/i], ['/dual', /additional hand/i], ['/bow', /shortbow|warbow|longbow/i], ['/fireglaive', /fireglaive/i], ['/blowpipe', /blowpipe/i], ['/shield', /shield/i]];
-  const CART = { 'skeleton-chariots': ['x:horse', 'x:crew', 'x:crew2'], 'orc-boar-chariots': ['x:boar', 'x:crew', 'x:crew'], 'tuskgor-chariots': ['x:boar', 'x:crew', 'x:crew2'], 'chaos-chariot-core': ['x:horse', 'x:crew', 'x:crew'], 'lion-chariot-of-chrace': ['x:lion', 'x:crew', 'x:crew'], 'cold-one-chariots': ['x:cold', 'x:crew', 'x:crew2'], 'seeker-chariot-of-slaanesh': ['x:seek', 'x:crew', 'x:crew'] };
+  const CART = { 'skeleton-chariots': ['x:horse', 'x:crew', 'x:crew2'], 'orc-boar-chariots': ['x:boar', 'x:crew', 'x:crew'], 'goblin-wolf-chariot': ['x:boar', 'x:crew', 'x:crew2'], 'snotling-pump-wagon': ['x:boar', 'x:crew', 'x:crew2'], 'tuskgor-chariots': ['x:boar', 'x:crew', 'x:crew2'], 'razorgor-chariot': ['x:boar', 'x:crew', 'x:crew2'], 'chaos-chariot-core': ['x:horse', 'x:crew', 'x:crew'], 'gorebeast-chariot': ['x:horse', 'x:crew', 'x:crew'], 'lion-chariot-of-chrace': ['x:lion', 'x:crew', 'x:crew'], 'tiranoc-chariot': ['x:lion', 'x:crew', 'x:crew'], 'lothern-skycutter': ['x:lion', 'x:crew', 'x:crew'], 'cold-one-chariots': ['x:cold', 'x:crew', 'x:crew2'], 'scourgerunner-chariot': ['x:cold', 'x:crew', 'x:crew2'], 'seeker-chariot-of-slaanesh': ['x:seek', 'x:crew', 'x:crew'], 'exalted-seeker-chariot-of-slaanesh': ['x:seek', 'x:crew', 'x:crew'], 'hellflayer-of-slaanesh': ['x:seek', 'x:crew', 'x:crew'], 'skull-cannon-of-khorne': ['x:seek', 'x:crew', 'x:crew'] };
+  const PROXY = {
+    mortar: 'great-cannon', 'steam-tank': 'great-cannon', fanatics: 'night-goblin-mob',
+    // Wave A: Lizardmen
+    'slann-mage-priest': 'c:skink-priest', 'skink-chief': 'c:skink-priest', 'jungle-swarms': 'skink-skirmishers',
+    'terradon-riders': 'cold-one-riders', 'ripperdactyl-riders': 'cold-one-riders',
+    'razordon-pack': 'kroxigors', 'salamander-pack': 'kroxigors',
+    'ancient-stegadon': 'stegadon', bastiladon: 'stegadon', troglodon: 'stegadon', carnosaur: 'stegadon',
+    // Wave A: Daemons of Chaos
+    'lord-of-change': 'c:bloodthirster', 'great-unclean-one': 'c:bloodthirster', 'keeper-of-secrets': 'c:bloodthirster',
+    'daemon-prince-daemons': 'c:bloodthirster', 'daemonic-herald-of-slaanesh': 'daemonettes-of-slaanesh',
+    'blue-horrors-of-tzeentch': 'pink-horrors-of-tzeentch-core', 'brimstone-horrors-of-tzeentch': 'pink-horrors-of-tzeentch-core',
+    'chaos-furies': 'daemonettes-of-slaanesh', nurglings: 'plaguebearers-of-nurgle',
+    'bloodcrushers-of-khorne': 'flesh-hounds-of-khorne-core', 'flamers-of-tzeentch': 'pink-horrors-of-tzeentch-core',
+    'fiends-of-slaanesh': 'beasts-of-nurgle', 'plague-drones-of-nurgle': 'beasts-of-nurgle',
+    'screamers-of-tzeentch': 'seekers-of-slaanesh-core', 'soul-grinder': 'c:bloodthirster',
+    // Wave A: Vampire Counts
+    'strigoi-ghoul-king': 'c:vampire-count', 'vampire-thrall': 'c:vampire-count', 'wight-king': 'c:wight-lord',
+    'cairn-wraith': 'c:master-necromancer', 'tomb-banshee': 'c:master-necromancer',
+    'dire-wolves': 'black-knights-core', 'bat-swarms': 'crypt-ghouls', 'fell-bats': 'crypt-ghouls',
+    'spirit-hosts': 'skeleton-warriors', 'corpse-cart': 'zombies', vargheists: 'crypt-horrors',
+    hexwraiths: 'black-knights-core', 'black-coach': 'black-knights-core', varghulf: 'crypt-horrors',
+    'mortis-engine': 'terrorgheist', 'zombie-dragon': 'terrorgheist',
+    // Wave B: Dwarfs, High Elves, Wood Elves
+    runelord: 'c:runesmith', engineer: 'c:thane', 'daemon-slayer': 'slayers', 'dragon-slayer': 'slayers',
+    'anvil-of-doom': 'cannon', miners: 'dwarf-warriors', irondrakes: 'thunderers',
+    gyrocopter: 'organ-gun', gyrobomber: 'organ-gun', 'grudge-thrower': 'cannon',
+    'bolt-thrower-dwarf': 'cannon', 'flame-cannon': 'organ-gun',
+    archmage: 'c:mage', 'dragon-mage': 'c:mage', 'handmaiden-of-the-everqueen': 'c:noble',
+    'lothern-sea-guard': 'elven-spearmen', 'dragon-princes': 'silver-helms',
+    'shadow-warriors': 'elven-archers', 'sisters-of-avelorn': 'elven-archers',
+    'flamespyre-phoenix': 'frostheart-phoenix-', 'great-eagle-he': 'frostheart-phoenix-',
+    'sun-dragon': 'frostheart-phoenix-', merwyrm: 'frostheart-phoenix-',
+    spellweaver: 'c:spellsinger', shadowdancer: 'wardancers', waystalker: 'deepwood-scouts-core',
+    branchwraith: 'dryads', 'treeman-ancient': 'treeman', 'warhawk-riders': 'glade-riders',
+    'sisters-of-the-thorn': 'glade-riders', waywatchers: 'deepwood-scouts-core', 'forest-dragon': 'treeman',
+    // Wave C: Grand Cathay, WoC, Beastmen, Tomb Kings, Chaos Dwarfs, Dark Elves, Skaven, Ogres, Empire, Orcs
+    'miao-ying': 'cathayan-sentinel', 'shugengan-lord': 'c:astromancer', 'shugengan-general': 'jade-lancers-core',
+    'lord-magistrate': 'c:gate-master', strategist: 'c:gate-master', 'longma-riders': 'jade-lancers-core',
+    'fire-rain-rocket': 'cathayan-grand-cannon', 'sky-lantern': 'cathayan-sentinel',
+    'sorcerer-lord': 'c:exalted-sorcerer', 'daemon-prince': 'c:chaos-lord', 'aspiring-champion': 'c:exalted-champion',
+    'chaos-warhounds': 'marauder-horsemen', 'chosen-chaos-knights': 'chaos-knights',
+    'chaos-ogres': 'chaos-trolls', 'dragon-ogres': 'chaos-trolls', 'chaos-spawn': 'chaos-trolls',
+    'dragon-ogre-shaggoth': 'warpfire-dragon', chimera: 'warpfire-dragon', 'chaos-giant': 'warpfire-dragon',
+    'great-bray-shaman': 'c:bray-shaman', doombull: 'minotaur-herds', gorebull: 'minotaur-herds',
+    'chaos-warhounds-bm': 'centigor-herd-core', 'razorgor-herd': 'minotaur-herds', 'harpies-bm': 'ungor-herd',
+    ghorgon: 'cygor', jabberslythe: 'cygor', preyton: 'cygor', cockatrice: 'cygor',
+    'high-priest': 'c:mortuary-priest', 'tomb-prince': 'c:tomb-king', necrotect: 'c:royal-herald',
+    'skeleton-horse-archers': 'skeleton-horsemen', 'necropolis-knights': 'ushabti',
+    'sepulchral-stalkers': 'ushabti', 'tomb-scorpion': 'khemrian-warsphinx', carrion: 'skeleton-warriors',
+    necrosphinx: 'khemrian-warsphinx', 'necrolith-colossus': 'khemrian-warsphinx',
+    'casket-of-souls': 'screaming-skull-catapult', 'tomb-swarms': 'skeleton-warriors',
+    'sorcerer-prophet': 'c:daemonsmith-sorcerer', 'bull-centaur-taurruk': 'c:infernal-castellan',
+    'hobgoblin-khan': 'hobgoblin-cutthroats', 'sneaky-gits': 'hobgoblin-cutthroats',
+    'bull-centaur-renders': 'hobgoblin-wolf-raiders', 'deathshrieker-rocket-launcher': 'magma-cannon',
+    'hobgoblin-bolt-thrower': 'magma-cannon', 'iron-daemon': 'hellcannon', 'dreadquake-mortar': 'magma-cannon',
+    'supreme-sorceress': 'c:sorceress', 'death-hag': 'witch-elves', 'khainite-assassin': 'c:dark-elf-master',
+    'black-ark-corsairs': 'dark-elf-warriors', 'dark-elf-shades': 'repeater-crossbowmen',
+    'sisters-of-slaughter': 'witch-elves', 'doomfire-warlocks': 'dark-riders',
+    kharibdyss: 'war-hydra', 'bloodwrack-medusa': 'war-hydra',
+    'plague-priest': 'plague-monks', 'master-assassin': 'gutter-runners',
+    'giant-rats': 'clanrats', 'rat-swarms': 'clanrats', 'poisoned-wind-globadiers': 'night-runners',
+    'plague-censer-bearers': 'plague-monks', 'weapon-team-ratling': 'warp-lightning-cannon',
+    doomwheel: 'hell-pit-abomination', 'plagueclaw-catapult': 'warp-lightning-cannon',
+    slaughtermaster: 'c:butcher', firebelly: 'c:butcher', hunter: 'c:tyrant',
+    'mournfang-cavalry': 'ogre-bulls', yhetees: 'ogre-bulls', 'gnoblar-scraplauncher': 'ironblaster',
+    gorger: 'ogre-bulls', stonehorn: 'ironblaster', thundertusk: 'ironblaster',
+    'imperial-ogres': 'empire-greatswords',
+    'nasty-skulkers': 'night-goblin-mob', 'badlands-ogre-bulls': 'common-troll-mob',
+    'bonegrinder-giant': 'giant', wyvern: 'giant',
+  };
   // crews of machines: [figure, to the right, forwards (inches), turned (0 = faces the enemy)]; riders: [bone, [figure, x, y, z on the resting model]]
   const G3 = [['x:gun', -.92, .30, .9], ['x:gun2', .92, -.32, -.7], ['x:gun', .62, -1.42, -.35]], G4 = [...G3, ['x:gun2', -.78, -1.20, .5]], B2 = [['x:gun', -.86, -.62, .5], ['x:gun2', .86, -.70, -.5]];
-  const CREW = { 'great-cannon': G3, 'helblaster-volley-gun': G3, 'cannon': G3, 'organ-gun': G3, 'cathayan-grand-cannon': G3, 'magma-cannon': G3, 'warp-lightning-cannon': [['x:gun', -1.05, .2, .9], ['x:gun2', 1.05, -.4, -.7], ['x:gun', .7, -1.7, -.35], ['x:gun2', -.8, -1.5, .5]], hellcannon: [['x:gun', -1.25, -.5, .8], ['x:gun2', 1.25, -.7, -.7], ['x:gun', .3, -2.0, 0]],
+  const CREW = { 'great-cannon': G3, mortar: G3, 'helblaster-volley-gun': G3, 'cannon': G3, 'organ-gun': G3, 'cathayan-grand-cannon': G3, 'magma-cannon': G3, 'warp-lightning-cannon': [['x:gun', -1.05, .2, .9], ['x:gun2', 1.05, -.4, -.7], ['x:gun', .7, -1.7, -.35], ['x:gun2', -.8, -1.5, .5]], hellcannon: [['x:gun', -1.25, -.5, .8], ['x:gun2', 1.25, -.7, -.7], ['x:gun', .3, -2.0, 0]],
     'goblin-rock-lobber': [['x:gun', -.95, -.1, .9], ['x:gun2', .95, -.9, -1], ['x:gun', -.85, -1.4, .7], ['x:gun2', .5, -1.95, -.2]], 'screaming-skull-catapult': [['x:gun', -.95, -.1, .9], ['x:gun2', .95, -.9, -1], ['x:gun', -.85, -1.5, .7]], 'field-trebuchet': [['x:gun', -1.15, .9, .6], ['x:gun2', 1.15, -.6, -1.1], ['x:gun', -1.1, -1.5, 1]], 'eagle-claw-bolt-thrower': B2, 'reaper-bolt-throwers': B2,
     ironblaster: [['x:rhinox', 0, 2.05, 0, 'b'], ['gnoblar-fighters', .95, -1.1, -.4]] };
   const RIDE = { stegadon: ['root', ['skink-skirmishers', -.75, 1.9, 6.45], ['skink-skirmishers/blowpipe', .75, 1.9, 6.45], ['skink-skirmishers', -.8, .2, 6.45], ['skink-skirmishers', .8, .3, 6.45]], 'khemrian-warsphinx': ['root', ['tomb-guard-core', -.75, 0, 6.45], ['tomb-guard-core', .75, 0, 6.45], ['tomb-guard-core', -.7, 1.7, 6.45], ['tomb-guard-core', .7, 1.7, 6.45]], ironblaster: ['car', ['x:gun', -.55, 1.7, 2.1]] };
   const SHIFT = { ironblaster: -1.05, 'field-trebuchet': -.1, 'goblin-rock-lobber': .25, 'screaming-skull-catapult': .25 };
+  // Animated 0 A.D. crews & pulling beasts paired with custom PBR war machines & chariots
+  const C3_GUN = [['x:gun', -.95, .28, .85], ['x:gun2', .95, -.35, -.7], ['x:gun', .58, -1.35, -.3]];
+  const C3_GUN2 = [['x:gun', -.88, -.15, .55], ['x:gun2', .88, -.25, -.55]];
+  const CUSTOM_CREW = {
+    // Tier 1 artillery & rockets
+    mortar: C3_GUN, 'grudge-thrower': C3_GUN, 'flame-cannon': C3_GUN, 'fire-rain-rocket': C3_GUN,
+    'deathshrieker-rocket-launcher': C3_GUN, 'dreadquake-mortar': C3_GUN, 'plagueclaw-catapult': C3_GUN,
+    'bolt-thrower-dwarf': C3_GUN2, 'hobgoblin-bolt-thrower': C3_GUN2,
+    'anvil-of-doom': [['x:gun', -.95, -.25, .6], ['x:gun2', .95, -.25, -.6]],
+    'casket-of-souls': [['x:gun', -.92, -.35, .4], ['x:gun2', .92, -.35, -.4]],
+    // Tier 1 chariots / engines with steeds or crew
+    'gnoblar-scraplauncher': [['x:rhinox', 0, 1.55, 0, 'b'], ['x:gun', -.52, -.45, 0, 'c']],
+    'skull-cannon-of-khorne': [['x:seek', -.42, 1.45, 0, 'b'], ['x:seek', .42, 1.45, 0, 'b']],
+    'corpse-cart': [['x:gun', -.38, 1.18, 0, 'b'], ['x:gun2', .38, 1.18, 0, 'b']],
+    'black-coach': [['x:horse', -.46, 1.65, 0, 'b'], ['x:horse', .46, 1.65, 0, 'b'], ['x:crew', 0, .55, 0, 'c']],
+    // Tier 3 chariots & weapon teams
+    'lothern-skycutter': [['x:crew', -.22, -.28, 0, 'c', 0.42], ['x:crew', .22, -.35, 0, 'c', 0.42]],
+    'tiranoc-chariot': [['x:lion', -.44, 1.25, 0, 'b'], ['x:lion', .44, 1.25, 0, 'b'], ['x:crew', -.24, -.28, 0, 'c', 0.42], ['x:crew', .24, -.32, 0, 'c', 0.42]],
+    'scourgerunner-chariot': [['x:cold', -.44, 1.28, 0, 'b'], ['x:cold', .44, 1.28, 0, 'b'], ['x:crew', -.22, -.28, 0, 'c', 0.42], ['x:crew2', .22, -.32, 0, 'c', 0.42]],
+    'gorebeast-chariot': [['x:horse', -.48, 1.32, 0, 'b'], ['x:horse', .48, 1.32, 0, 'b'], ['x:crew', -.24, -.25, 0, 'c', 0.44], ['x:crew', .24, -.30, 0, 'c', 0.44]],
+    'razorgor-chariot': [['x:boar', 0, 1.32, 0, 'b'], ['x:crew', -.24, -.25, 0, 'c', 0.44], ['x:crew2', .24, -.30, 0, 'c', 0.44]],
+    'hellflayer-of-slaanesh': [['x:seek', -.42, 1.30, 0, 'b'], ['x:seek', .42, 1.30, 0, 'b'], ['x:crew', -.20, -.20, 0, 'c', 0.42], ['x:crew', .20, -.24, 0, 'c', 0.42]],
+    'exalted-seeker-chariot-of-slaanesh': [['x:seek', -.46, 1.48, 0, 'b'], ['x:seek', .46, 1.48, 0, 'b'], ['x:crew', -.22, -.28, 0, 'c', 0.46], ['x:crew', .22, -.32, 0, 'c', 0.46]],
+    'snotling-pump-wagon': [['x:crew', -.22, -.12, 0, 'c', 0.56], ['x:crew2', .22, -.26, 0, 'c', 0.56]],
+    'weapon-team-ratling': [['x:gun', -.68, -.32, .3], ['x:gun2', .68, -.38, -.3]],
+  };
   const figCache = new Map();
   function figFor(u, who) { // -> {key, name, comp}
     const kind = who.kind === 'char' ? 'c' + u.chars[who.i].name : 'rf'; const ck = u.uid + kind; if (figCache.has(ck)) return figCache.get(ck); const key = PACK[u.army], pk = FIG.packs[key]; const has = (n) => pk && (pk.figs[n] || (pk.same && pk.same[n])); let r = null;
     if (who.kind === 'char') { const c = u.chars[who.i], id = 'c:' + (c.tpl || slug(c.name)); const mt = c.mountProf || u.troop.cav; r = mt && has(id + ':m') ? { name: id + ':m' } : has(id) ? { name: id } : null; if (r && mt && !has(id + ':m')) { const alt = has(u.tpl) ? { name: u.tpl } : null; if (u.troop.cav && alt) r = alt; } }
     if (!r && CART[u.tpl] && has('x:cart')) { const [b, c1, c2] = CART[u.tpl]; r = { name: 'x:cart', comp: { b, c1, c2 } }; }
     if (!r && (CREW[u.tpl] || RIDE[u.tpl]) && has(u.tpl)) r = { name: u.tpl, crew: CREW[u.tpl], ride: RIDE[u.tpl], shift: SHIFT[u.tpl] || 0 };
+    if (!r && PROXY[u.tpl] && has(PROXY[u.tpl])) r = { name: PROXY[u.tpl], crew: CREW[u.tpl], ride: RIDE[u.tpl], shift: SHIFT[u.tpl] || 0 };
     if (!r) { let n = u.tpl; const ks = u.kitStr || ''; for (const [sfx, re] of VAR) if (has(n + sfx) && re.test(ks) && !(sfx === '/shield' && /halberd/i.test(ks)) && !(sfx === '/spear' && /halberd/i.test(ks))) { n += sfx; break; } if (n === 'clanrats' && !/spear/i.test(ks) && has('clanrats/sword')) n = 'clanrats/sword'; if (n === 'saurus-warrior' && !/spear/i.test(ks) && has('saurus-warrior/sword')) n = 'saurus-warrior/sword'; if (has(n)) r = { name: n }; }
     if (!r && pk) r = { name: Object.keys(pk.figs).find((n) => !/^[cx]:/.test(n)) }; if (r) r.key = key; figCache.set(ck, r); return r;
   }
@@ -202,16 +323,200 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
   }
   function queue(a, e) { a.q.push(e); a.q.sort((x, y) => x.t - y.t); busyUntil = Math.max(busyUntil, e.t + .5); }
   let busyUntil = 0;
+  // ---------- custom Three.js centerpiece rigs (MODELS3D) ----------
+  const custom3D = new Map();
+  let customSnapR = null;
+  function customTplOf(u, who, actorId) {
+    if (typeof MODELS3D === 'undefined' || !u) return null;
+    if (u.chars && u.chars.length) {
+      let c = null;
+      if (who && who.kind === 'char' && u.chars[who.i]) c = u.chars[who.i];
+      else if (actorId && actorId[0] === 'c' && actorId !== 'champ') c = u.chars.find((x) => 'c' + x.name === actorId) || null;
+      if (c && MODELS3D.mountTpl) {
+        const mt = MODELS3D.mountTpl(c.mount || '');
+        if (mt) return { tpl: mt, mount: c.mount || '', char: true };
+      }
+    }
+    if (MODELS3D.has(u.tpl)) return { tpl: u.tpl, mount: '', char: u.rf === 0 && !!(u.chars && u.chars.length) };
+    return null;
+  }
+  function applyCustomEnv(root, intensity = 1.15) {
+    if (typeof MODELS3D === 'undefined' || !renderer) return;
+    const env = MODELS3D.getEnv(renderer);
+    if (!env || !env.texture) return;
+    root.traverse((o) => {
+      if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+        o.material.envMap = env.texture;
+        o.material.envMapIntensity = intensity;
+        o.material.needsUpdate = true;
+      }
+    });
+  }
+  function disposeCustomObj(root) {
+    const mats = new Set();
+    root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m));
+        else mats.add(o.material);
+      }
+    });
+    mats.forEach((m) => m.dispose());
+  }
+  function snapshotCustom(ctpl, o = {}) {
+    const W = o.w || 160, H = o.h || 160;
+    if (!customSnapR) {
+      const sc = new T.Scene();
+      const env = MODELS3D.getEnv(renderer);
+      if (env && env.texture) sc.environment = env.texture;
+      const key = new T.DirectionalLight('#ffebd0', 1.65); key.position.set(-4, 6.5, 6);
+      const rim = new T.DirectionalLight('#d4d8e2', 0.80); rim.position.set(5, 4, -6);
+      const fill = new T.DirectionalLight('#d8cbb8', 0.50); fill.position.set(4.5, 1.5, 4.5);
+      const hm = new T.HemisphereLight('#d2d0cc', '#443a2e', 0.62);
+      sc.add(key, rim, fill, hm);
+      customSnapR = { sc, cam: new T.PerspectiveCamera(26, 1, 0.1, 80) };
+    }
+    const built = MODELS3D.build(ctpl, { mount: o.mount, char: o.char });
+    if (!built || built.ready === false) return null;
+    if (built.anim) built.anim(o.animT != null ? o.animT : 0.45);
+    applyCustomEnv(built.root, 0.80);
+    const S = customSnapR;
+    S.sc.add(built.root);
+    built.root.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(built.root);
+    const size = box.getSize(new T.Vector3());
+    const center = box.getCenter(new T.Vector3());
+    const cm = S.cam;
+    cm.aspect = W / H;
+    const pt = o.pitch != null ? o.pitch : (built.snapPitch != null ? built.snapPitch : 0.2);
+    const yw = o.cy != null ? o.cy : (built.snapYaw != null ? built.snapYaw : 0.65);
+    // Compute exact distance from projected bounding radius so tall lanterns & wide rotors never clip
+    const vFov = T.MathUtils.degToRad(cm.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * cm.aspect);
+    const dir = new T.Vector3(Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt));
+    const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), dir).normalize();
+    const up = new T.Vector3().crossVectors(dir, right).normalize();
+    const corners = [];
+    for (const sx of [box.min.x, box.max.x])
+      for (const sy of [box.min.y, box.max.y])
+        for (const sz of [box.min.z, box.max.z])
+          corners.push(new T.Vector3(sx, sy, sz).sub(center));
+    let maxH = 0, maxV = 0, maxD = 0;
+    for (const c of corners) {
+      maxH = Math.max(maxH, Math.abs(c.dot(right)));
+      maxV = Math.max(maxV, Math.abs(c.dot(up)));
+      maxD = Math.max(maxD, Math.abs(c.dot(dir)));
+    }
+    const pad = o.map ? 1.15 : 1.12;
+    const distV = (maxV * pad) / Math.tan(vFov / 2);
+    const distH = (maxH * pad) / Math.tan(hFov / 2);
+    const d = Math.max(distV, distH) + maxD * 0.9;
+    cm.position.copy(center).addScaledVector(dir, d);
+    cm.lookAt(center);
+    cm.updateProjectionMatrix();
+    const rt = new T.WebGLRenderTarget(W * 2, H * 2, { samples: 4 });
+    rt.texture.encoding = T.sRGBEncoding;
+    const oc = renderer.getClearColor(new T.Color()), oa = renderer.getClearAlpha();
+    const tm = renderer.toneMapping, te = renderer.toneMappingExposure;
+    renderer.setClearColor(0, 0);
+    renderer.setRenderTarget(rt);
+    renderer.clear();
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.96;
+    renderer.render(S.sc, cm);
+    renderer.toneMapping = tm;
+    renderer.toneMappingExposure = te;
+    const px = new Uint8Array(W * H * 16);
+    renderer.readRenderTargetPixels(rt, 0, 0, W * 2, H * 2, px);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(oc, oa);
+    S.sc.remove(built.root);
+    disposeCustomObj(built.root);
+    rt.dispose();
+    const cv2 = document.createElement('canvas');
+    cv2.R = o.map ? Math.max(size.x, size.z) * 1.15 : 0;
+    cv2.width = W * 2;
+    cv2.height = H * 2;
+    const g = cv2.getContext('2d'), id = g.createImageData(W * 2, H * 2);
+    for (let y = 0; y < H * 2; y++) id.data.set(px.subarray((H * 2 - 1 - y) * W * 8, (H * 2 - y) * W * 8), y * W * 8);
+    g.putImageData(id, 0, 0);
+    return cv2;
+  }
+
   function drawActors(t) {
     const cp = camera.position, nr = 6.6 * Q.lod, md = 16 * Q.lod, fd = 32 * Math.pow(Q.lod, .85), sr = clamp(cam.dist * .82, 7, 46) * 1.45; camera.updateMatrixWorld(); const fr = FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const [k, c] of crowds) if (!k.startsWith('world/')) c.begin();
+    const seenCustom = new Set();
     const one = (a, sink = 0) => {
-      let x = a.x + (a.ox || 0), z = a.z + (a.oz || 0); if (ring && !a.duel && ring.k > .01) { const dx = x - ring.x, dz = z - ring.z, d = Math.hypot(dx, dz) || .01, L = ring.r * 1.9; if (d < L) { const q = lerp(d, ring.r + d * (L - ring.r) / L, ring.k) / d; x = ring.x + dx * q; z = ring.z + dz * q; } } SP.center.set(x, a.big ? a.h * .5 : .8, z); SP.radius = a.big ? Math.max(3.4, a.h * 1.25) : 3.2; const vis = fr.intersectsSphere(SP); if (!vis && Math.hypot(x - cam.x, z - cam.z) > sr) return; const d = Math.hypot(x - cp.x, cp.y - .6, z - cp.z) / (a.big || 1), lv = !vis ? 3 : d < nr ? 0 : d < md ? 1 : d < fd ? 2 : 3; const y = hy(x, z); const f = frameOf(a.c, a.ct, a.cr8, t); let g = 0, b = 0; if (a.p) { b = 1 - (t - a.ft) / a.fd; if (b <= 0) { a.p = null; b = 0; } else g = frameOf(a.p, a.pt, a.pr, t); } const fl = a.flash || 0;
+      let x = a.x + (a.ox || 0), z = a.z + (a.oz || 0); if (ring && !a.duel && ring.k > .01) { const dx = x - ring.x, dz = z - ring.z, d = Math.hypot(dx, dz) || .01, L = ring.r * 1.9; if (d < L) { const q = lerp(d, ring.r + d * (L - ring.r) / L, ring.k) / d; x = ring.x + dx * q; z = ring.z + dz * q; } }
+      const whoC = a.u.rf === 0 && a.u.chars && a.u.chars.length ? { kind: 'char', i: 0 } : null;
+      const cInfo = !a.down && customTplOf(a.u, whoC, a.id);
+      if (cInfo) {
+        const ctpl = cInfo.tpl;
+        const keyC = `${a.u.uid}:${a.i}:${ctpl}:${cInfo.char ? 1 : 0}`;
+        let obj = custom3D.get(keyC);
+        if (!obj || obj.tpl !== ctpl) {
+          if (obj) { scene.remove(obj.root); disposeCustomObj(obj.root); }
+          const teamCol = (typeof UI !== 'undefined' && a.u.side === UI.playerSide) ? '#c89b44' : '#a8362a';
+          const built = MODELS3D.build(ctpl, { mount: cInfo.mount, char: cInfo.char, teamPrimary: teamCol });
+          if (built && built.ready !== false) {
+            applyCustomEnv(built.root, 0.82);
+            scene.add(built.root);
+            obj = { tpl: ctpl, root: built.root, anim: built.anim, height: built.height || 2.5 };
+            custom3D.set(keyC, obj);
+          }
+        }
+        if (obj) {
+          seenCustom.add(keyC);
+          const y = hy(x, z);
+          obj.root.position.set(x, y + (a.lift || 0) - sink, z);
+          obj.root.rotation.y = a.yaw;
+          obj.root.visible = true;
+          if (obj.root.userData && obj.root.userData.updateParallax) obj.root.userData.updateParallax(camera.position);
+          if (obj.anim) obj.anim(t);
+          // Attach animated 0 A.D. crews & pulling steeds/beasts to open-deck custom PBR machines & chariots
+          const ccList = CUSTOM_CREW[ctpl];
+          if (ccList && a.f && a.f.key && FIG.packs[a.f.key]) {
+            const key = a.f.key, pk = FIG.packs[key];
+            const cs = Math.cos(a.yaw), sn = Math.sin(a.yaw);
+            const W = woundsOf(a.u), left = a.dead != null ? 0 : Math.max(1, woundsLeft(a.u));
+            const fallbackMan = Object.keys(pk.figs).find((n) => !/^[cx]:/.test(n));
+            if (!obj.crew) {
+              obj.crew = ccList.map((spec, idx) => {
+                const [want, dx, dz, yw = 0, kind = 'g', up = 0] = spec;
+                const name = (pk.figs[want] || (pk.same && pk.same[want])) ? want
+                  : (kind === 'b' ? (['x:horse', 'x:boar', 'x:lion', 'x:cold', 'x:seek', 'x:rhinox'].find((x) => pk.figs[x]) || fallbackMan)
+                    : (['x:gun', 'x:gun2', 'x:crew', 'x:crew2'].find((x) => pk.figs[x]) || fallbackMan));
+                const ff = name ? FIG.get(key, name) : null;
+                if (!ff) return null;
+                return { cr: crowd(key, name), fig: ff, dx, dz, yw, k: kind, up, n: idx, mask: maskFor(ff, { kind: 'rf' }, a.u, a.seed + idx * 11), sc: ff.sc * INCH * (kind === 'c' ? 0.90 : 0.96), off: 0.2 + idx * 0.37 };
+              }).filter(Boolean);
+            }
+            const cpD = Math.hypot(x - cp.x, cp.y - .6, z - cp.z) / (a.big || 1);
+            const lv = cpD < nr ? 0 : cpD < md ? 1 : cpD < fd ? 2 : 3;
+            const gNeed = obj.crew.filter((q) => q.k === 'g').length || 1;
+            for (const q of obj.crew) {
+              if (!q.cr) continue;
+              const px = x + q.dx * cs + q.dz * sn;
+              const pz = z - q.dx * sn + q.dz * cs;
+              const py = q.up ? y + (a.lift || 0) + q.up : hy(px, pz) + (a.lift || 0);
+              const deadG = q.k === 'g' && isWM(a.u) && q.n >= Math.ceil(gNeed * left / W);
+              const sl = deadG ? 'd' : (q.k === 'b' ? a.cs : (q.k === 'c' ? (a.cs === 'a' ? 'a' : 'i') : a.cs));
+              const C = q.cr.rig.clips, l = C[sl] || C.i, cl = l[(a.seed + q.n) % l.length];
+              q.cr.add(lv, px, py, pz, a.yaw + (a.mv ? 0 : q.yw), q.sc, q.mask, sink, a.rnd, frameOf(cl, a.ct + q.off, 1, t), 0, 0, 0);
+            }
+          }
+          return;
+        }
+      }
+      SP.center.set(x, a.big ? a.h * .5 : .8, z); SP.radius = a.big ? Math.max(3.4, a.h * 1.25) : 3.2; const vis = fr.intersectsSphere(SP); if (!vis && Math.hypot(x - cam.x, z - cam.z) > sr) return; const d = Math.hypot(x - cp.x, cp.y - .6, z - cp.z) / (a.big || 1), lv = !vis ? 3 : d < nr ? 0 : d < md ? 1 : d < fd ? 2 : 3; const y = hy(x, z); const f = frameOf(a.c, a.ct, a.cr8, t); let g = 0, b = 0; if (a.p) { b = 1 - (t - a.ft) / a.fd; if (b <= 0) { a.p = null; b = 0; } else g = frameOf(a.p, a.pt, a.pr, t); } const fl = a.flash || 0;
       if (a.shift) { x += a.shift * Math.sin(a.yaw); z += a.shift * Math.cos(a.yaw); }
       a.cr.add(lv, x, y + (a.lift || 0), z, a.yaw, a.sc, a.mask, sink, a.rnd, f, g, b, fl);
       if (a.solo) { if (!a.comp) return; const c = Math.cos(a.yaw), s = Math.sin(a.yaw), W = woundsOf(a.u), left = a.dead != null ? 0 : Math.max(1, woundsLeft(a.u)); for (const q of a.comp) { const crew = q.k === 'g', need = a.f.crew ? a.f.crew.length : 1; if (crew && a.dead == null && (isWM(a.u) ? q.n >= Math.ceil(need * left / W) : a.u.handlers != null && q.n >= a.u.handlers)) { if (!q.fell) q.fell = t; } const C = q.cr.rig.clips; let px, py, pz, sl = 'i', t0 = a.ct + q.off; if (q.j != null) { if (a.down) continue; const m = FIG.point(a.cr.rig, a.fig, f, q.j, q.p); px = x + (m[0] * c + m[2] * s) * a.sc; pz = z + (-m[0] * s + m[2] * c) * a.sc; py = y + (a.lift || 0) + m[1] * a.sc; sl = a.cs === 'a' || a.cs === 's' ? (C.s && a.cs === 's' ? 's' : 'a') : 'i'; } else { px = x + q.dx * c + q.dz * s; pz = z - q.dx * s + q.dz * c; py = hy(px, pz); sl = q.k === 'b' ? a.cs : a.cs === 's' ? 'c' : a.cs; if (q.fell || a.down) { sl = 'd'; t0 = q.fell || a.dead || t; } } const l = C[sl] || C.i, cl = l[(a.seed + q.n) % l.length]; q.cr.add(lv, px, py, pz, a.yaw + (sl === 'a' || a.mv ? 0 : q.yw), q.sc, q.mask, sink, a.rnd, frameOf(cl, cl.loop ? t0 : sl === 'd' ? t0 : a.ct + q.off * .3, 1, t), 0, 0, sl === 'd' ? 0 : fl); } return; }
       if (a.comp && !a.down) { const c = Math.cos(a.yaw), s = Math.sin(a.yaw); for (const q of a.comp) { const C = q.cr.rig.clips, sl = q.k === 'c' ? (a.cs === 'a' ? 'a' : 'i') : a.cs, l = C[sl] || C.i, cl = l[a.seed % l.length]; const px = x + q.dx * c + q.dz * s, pz = z - q.dx * s + q.dz * c; q.cr.add(lv, px, (q.up ? y + q.up : hy(px, pz)), pz, a.yaw, q.sc, q.mask, sink, a.rnd, frameOf(cl, a.ct + q.off * (cl.loop ? 1 : .2), a.cr8, t), 0, 0, fl); } }
     };
-    if (UI.pieces !== false) { for (const R of UN.values()) for (const a of R.A) one(a); for (const a of CORPSES) one(a, a.down ? .02 : 0); for (const a of FLED) one(a); } for (const [k, c] of crowds) if (!k.startsWith('world/')) c.end();
+    if (UI.pieces !== false) { for (const R of UN.values()) for (const a of R.A) one(a); for (const a of CORPSES) one(a, a.down ? .02 : 0); for (const a of FLED) one(a); }
+    for (const [k, obj] of [...custom3D]) if (!seenCustom.has(k)) { scene.remove(obj.root); disposeCustomObj(obj.root); custom3D.delete(k); }
+    for (const [k, c] of crowds) if (!k.startsWith('world/')) c.end();
   }
   let FR, PM, SP, ring = null;
 
@@ -376,11 +681,54 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
     let due = 0; const two = () => { due = 0; if (!g || g.k !== 'multi') return; const n = snap(), l = g.last; if (!n || n.n < 2) return; if (!l || l.n !== n.n) { g.last = n; g.s0 = n; g.how = ''; return; } userCam();
       if (!g.how) { const s = g.s0 || (g.s0 = l), dx = Math.abs(n.cx - s.cx), dy = Math.abs(n.cy - s.cy), pinch = Math.abs(n.d - s.d) / 2, twist = Math.abs(wrap(n.ang - s.ang)) * s.d / 2, q = Math.max(pinch, twist); if (dy > 10 && dy > q * 1.6 && dy > dx * 1.3) g.how = 'tilt'; else if (q > 7 || Math.hypot(dx, dy) > 20) g.how = 'zoom'; else return; }
       else if (g.how === 'tilt') { const p = pitchNow() + (n.cy - l.cy) * .006; cam.tilt = clamp(p, .1, 1.5) - autoPitch(cam.dist); }
-      else { const f = flatPoint(n.cx, n.cy), z = l.d / n.d, d0 = cam.dist; cam.dist = clamp(cam.dist * z, 2.6, 105); if (f) { const k = 1 - cam.dist / d0; cam.x += (f.x - cam.x) * k; cam.z += (f.z - cam.z) * k; } const da = wrap(n.ang - l.ang); cam.yaw -= da; if (f) { const s = Math.sin(-da), q = Math.cos(-da), rx = cam.x - f.x, rz = cam.z - f.z; cam.x = f.x + rx * q + rz * s; cam.z = f.z - rx * s + rz * q; } const a = flatPoint(l.cx, l.cy), b = flatPoint(n.cx, n.cy); if (a && b) { cam.x += clamp(a.x - b.x, -6, 6) * .9; cam.z += clamp(a.z - b.z, -6, 6) * .9; } } g.last = n; kick(); };
+      else { const f = flatPoint(n.cx, n.cy), z = l.d / n.d, d0 = cam.dist; cam.dist = clamp(cam.dist * z, 2.6, 105); if (f) { const k = 1 - cam.dist / d0; cam.x += (f.x - cam.x) * k; cam.z += (f.z - cam.z) * k; } const da = wrap(n.ang - l.ang); cam.yaw += da; if (f) { const s = Math.sin(da), q = Math.cos(da), rx = cam.x - f.x, rz = cam.z - f.z; cam.x = f.x + rx * q + rz * s; cam.z = f.z - rx * s + rz * q; } const a = flatPoint(l.cx, l.cy), b = flatPoint(n.cx, n.cy); if (a && b) { cam.x += clamp(a.x - b.x, -6, 6) * .9; cam.z += clamp(a.z - b.z, -6, 6) * .9; } } g.last = n; kick(); };
     const end = (e) => { if (due) { cancelAnimationFrame(due); two(); } const p = P.get(e.pointerId); P.delete(e.pointerId); if (!g) return; if (g.k === 'handle') { g = null; renderPanel(); draw(); return; } if (g.k === 'deploy' && g.moved) { const u = g.u; if (!inDeployZone(u) || G.units.some((v) => v !== u && alive(v) && polyDist(polyOf(u), polyOf(v)) < 1)) { u.p = g.p0; toast('Stay in your deployment zone and 1″ from other units'); } g = null; draw(); renderPanel(); return; }
       if (!g.moved && p && P.size === 0) { const t = performance.now(), dbl = t - tap.t < 330 && Math.hypot(p.x - tap.x, p.y - tap.y) < 30; tap = { t: dbl ? 0 : t, x: p.x, y: p.y }; const u = unitPicked(p.x, p.y); if (dbl) { if (u) V3.gotoUnit(u); else { const w = groundPoint(p.x, p.y); if (w) flyTo({ x: w.x, z: w.y, dist: cam.dist > 22 ? 16 : 44 }, .6); } g = null; return; } const own = u && !(G.sub === 'move' && UI.sel === u) && !(G.deployMode === 'manual' && UI.placing); const w = own ? centre(fpOf(u)) : groundPoint(p.x, p.y); if (w) onTap(w); }
       if (g && g.k === 'pan' && g.moved && g.v && performance.now() - g.v.t < 60) { const s = Math.hypot(g.v.x, g.v.z), m = cam.dist * 2.2; if (s > 2) vel = { x: g.v.x * Math.min(1, m / s), z: g.v.z * Math.min(1, m / s) }; } if (P.size === 0) g = null; else { g = { k: 'pan', moved: true, last: snap() }; } kick(); };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end); c.addEventListener('contextmenu', (e) => e.preventDefault()); c.addEventListener('wheel', (e) => { e.preventDefault(); userCam(); const f = flatPoint(e.clientX, e.clientY), d0 = cam.dist; cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .0012), 2.6, 105); if (f) { const k = 1 - cam.dist / d0; cam.x += (f.x - cam.x) * k; cam.z += (f.z - cam.z) * k; } kick(); }, { passive: false });
+    // Smooth camera-relative WASD + Arrow key panning (Shift = boost) for 3D battlefield & 2D flat map
+    const heldKeys = new Set();
+    const isTypingTarget = (el0) => el0 && (/^(INPUT|TEXTAREA|SELECT)$/i.test(el0.tagName) || el0.isContentEditable);
+    window.addEventListener('keydown', (e) => {
+      if (isTypingTarget(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
+        heldKeys.add(k);
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+        if (V3.on) kick();
+      }
+    });
+    window.addEventListener('keyup', (e) => { heldKeys.delete(e.key.toLowerCase()); });
+    window.addEventListener('blur', () => heldKeys.clear());
+    let kbT = performance.now();
+    (function kbLoop() {
+      const nowT = performance.now(), dt = Math.min(0.05, (nowT - kbT) / 1000); kbT = nowT;
+      if (heldKeys.size && typeof G !== 'undefined' && G.phase !== 'start' && !document.querySelector('#bld.show')) {
+        const up = heldKeys.has('w') || heldKeys.has('arrowup') ? 1 : 0;
+        const dn = heldKeys.has('s') || heldKeys.has('arrowdown') ? 1 : 0;
+        const lf = heldKeys.has('a') || heldKeys.has('arrowleft') ? 1 : 0;
+        const rt = heldKeys.has('d') || heldKeys.has('arrowright') ? 1 : 0;
+        const fy = up - dn, fx = rt - lf;
+        if (fx || fy) {
+          const boost = heldKeys.has('shift') ? 1.9 : 1.0;
+          if (V3.on) {
+            userCam();
+            const spd = clamp(cam.dist * 0.72, 10, 48) * boost * dt;
+            const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+            // Forward = (-sin(yaw), -cos(yaw)); Right = (cos(yaw), -sin(yaw))
+            cam.x += (fx * cy - fy * sy) * spd;
+            cam.z += (-fx * sy - fy * cy) * spd;
+            kick();
+          } else if (typeof view !== 'undefined' && typeof draw === 'function') {
+            const pspd = 420 * boost * dt;
+            view.ox -= fx * pspd;
+            view.oy += fy * pspd;
+            draw();
+          }
+        }
+      }
+      requestAnimationFrame(kbLoop);
+    })();
   }
 
   // ---------- frame ----------
@@ -405,6 +753,17 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
     for (const u of G.units) sync(u, V3.fresh); V3.fresh = false; for (const R of UN.values()) for (const a of R.A) stepActor(a, t); for (const a of CORPSES) stepActor(a, t); for (let i = FLED.length - 1; i >= 0; i--) { const a = FLED[i]; if (!a.fl) { a.fl = t; const d = Math.PI / 2 - a.u.a; a.gx = a.x + Math.sin(d) * 26; a.gz = a.z + Math.cos(d) * 26; a.gy = d; a.mv = { x: a.x, z: a.z, y: a.yaw, t, d: 4, run: 1, dir: d, flee: 1 }; } stepActor(a, t); if (t - a.fl > 4) FLED.splice(i, 1); }
     if (ring) { ring.k += ((ring.off ? 0 : 1) - ring.k) * Math.min(1, dt * 5); if (ring.off && ring.k < .02) ring = null; } idleFights(t); beds(dt); if (ovDirty) { paintOverlay(); ovDirty = false; treeT = 0; } stepCam(dt); placeCam();
     if (t > treeT) { treeT = t + (cam.dist < 46 ? .09 : .3); const L = []; for (const R of UN.values()) for (const a of R.A) L.push(a); let ch = false; const C = camera.position, dx = cam.x - C.x, dz = cam.z - C.z, dd = dx * dx + dz * dz || 1; for (const p of props) { if (p.f === 'house' || p.f === 'fence' || p.f === 'barrel') continue; let b = p.tree && L.some((a) => Math.abs(a.x - p.x) < 1.25 && Math.abs(a.z - p.y) < 1.25) ? 0 : 1; if (b && cam.dist < 46) { const u = ((p.x - C.x) * dx + (p.y - C.z) * dz) / dd, tall = p.s * (/^(fir|oak|birch|dead)/.test(p.f) ? 6 : 1.4), wide = /^oak/.test(p.f) ? 3.1 * p.s : /^birch/.test(p.f) ? 2.3 * p.s : /^(fir|dead)/.test(p.f) ? 1.8 * p.s : p.s; if (Math.hypot(p.x - C.x, p.y - C.z) < wide + 1.2 && C.y < p.h + tall) b = 0; else if (u > -.3 && u < .97) { const lat = Math.hypot(p.x - C.x - u * dx, p.y - C.z - u * dz); if (lat < wide + (V3.fight ? 1.6 : .8) && lerp(C.y, 1, clamp(u, 0, 1)) < p.h + tall) b = 0; } } if (Math.abs(p.k - b) > .02) { p.k += (b - p.k) * .55; if (p.k < .03) p.k = 0; ch = true; } } if (ch) sceneryAt = null; }
+    if (Math.random() < dt * 9 && FXS.P.length < 320 && cam.dist < 58) {
+      const mx = cam.x + (Math.random() - .5) * 30, mz = cam.z + (Math.random() - .5) * 26;
+      FXS.add({ x: mx, y: hy(mx, mz) + .4 + Math.random() * 2.8, z: mz, vx: .28 + Math.random() * .25, vy: .05 - Math.random() * .08, vz: .08 - Math.random() * .16, life: 2.2 + Math.random() * 1.4, s0: .045, s1: .03, a: .36, c: [1.35, 1.18, .78], add: 1 });
+    }
+    if (G.map && Math.random() < dt * 3.5 && FXS.P.length < 340) {
+      const rv = G.map.features.find((f) => f.kind === 'river' && f.pts && f.pts.length > 1);
+      if (rv) {
+        const pt = rv.pts[Math.floor(Math.random() * rv.pts.length)];
+        FXS.add({ x: pt.x + (Math.random() - .5) * 3, y: -.02, z: pt.y + (Math.random() - .5) * 3, vx: .22, vy: .06, vz: (Math.random() - .5) * .12, life: 3.4, s0: .85, s1: 2.1, a: .11, c: [.78, .82, .76], drag: .6 });
+      }
+    }
     const ck = [cam.x.toFixed(0), cam.z.toFixed(0), Math.round(Math.log(cam.dist) * 5), (cam.yaw * 3).toFixed(0)].join(); if (ck !== sceneryAt) { sceneryAt = ck; drawScenery(cam.x, cam.z); } drawActors(t); drawVorts(t, dt * slow); FXS.draw(t, dt * slow); sky.position.copy(camera.position);
     V3.uNear.value = clamp((40 - cam.dist) / 14, 0, 1); if (V3.testing || !sun.shadow.map || ++shTick >= (Q.lv > 1 ? 3 : 2)) { shTick = 0; const r = clamp(cam.dist * .82, 7, 46), s = sun.shadow; const st = r * 2 / Q.sh * 8, ax = Math.round(cam.x / st) * st, az = Math.round(cam.z / st) * st; sun.target.position.set(ax, 0, az); sun.position.set(ax + mood.dir.x * 70, mood.dir.y * 70, az + mood.dir.z * 70); if (s.mapSize.x !== Q.sh) { s.mapSize.set(Q.sh, Q.sh); if (s.map) { s.map.dispose(); s.map = null; } } Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: 130 }); s.camera.updateProjectionMatrix(); s.bias = -.0006; s.normalBias = .012 + r * .0012; s.radius = 2.2; renderer.shadowMap.needsUpdate = true; }
     scene.fog.density = mood.fd * Math.min(1, 34 / cam.dist); renderer.render(scene, camera); if (V3.onFrame) V3.onFrame(t);
@@ -415,10 +774,15 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
   }
   let wasMoving = false, shTick = 0;
   V3.step = (dt = .033) => render(dt); // used by tests: draw exactly one frame
-  V3.reset = () => { for (const [k, c] of [...crowds]) if (!k.startsWith('world/')) { c.dispose(); crowds.delete(k); } UN.clear(); CORPSES.length = 0; FLED.length = 0; ARROWS.length = 0; timers.length = 0; figCache.clear(); V3.fresh = true; mapSeed = null; clock += 1; for (const o of VO.values()) scene.remove(o.g); VO.clear(); };
+  V3.reset = () => { for (const [k, c] of [...crowds]) if (!k.startsWith('world/')) { c.dispose(); crowds.delete(k); } for (const obj of custom3D.values()) { scene.remove(obj.root); disposeCustomObj(obj.root); } custom3D.clear(); UN.clear(); CORPSES.length = 0; FLED.length = 0; ARROWS.length = 0; timers.length = 0; figCache.clear(); V3.fresh = true; mapSeed = null; clock += 1; for (const o of VO.values()) scene.remove(o.g); VO.clear(); };
   V3.show = (on) => { V3.on = on; if (!on && typeof bed === 'function') for (const k of ['march', 'run', 'gallop', 'din', 'wind']) bed(k, 0); el().style.display = on ? 'block' : 'none'; document.getElementById('board').style.display = on ? 'none' : 'block'; document.body.classList.toggle('flat', !on); if (on) { sizeIt(); lastT = 0; V3.dirty(); } else { draw(); } };
   // a picture of one unit or model, taken with the real figures (used for cards, the flat map and the army picker)
   let snapR = null; V3.snapshot = (key, name, o = {}) => {
+    if (typeof MODELS3D !== 'undefined') {
+      const mt = o.mount && MODELS3D.mountTpl ? MODELS3D.mountTpl(o.mount) : null;
+      const ctpl = (o.tpl && MODELS3D.has(o.tpl)) ? o.tpl : MODELS3D.has(name) ? name : mt;
+      if (ctpl) return snapshotCustom(ctpl, o);
+    }
     const W = o.w || 160, H = o.h || 160; const fig = FIG.get(key, name); if (!fig) return null; if (!snapR) { snapR = { sc: new T.Scene(), cam: new T.PerspectiveCamera(24, 1, .1, 60), rt: null }; const k = new T.DirectionalLight('#ffe6c4', 2.6); k.position.set(-3, 5, 5); const r = new T.DirectionalLight('#9fc0ff', 1.6); r.position.set(4, 3, -5); snapR.sc.add(k, r, new T.HemisphereLight('#c8d4e4', '#4a3c28', .75)); } const S = snapR; if (!FIG.uni.uTopL.value) setMood(MOODS[0]); const rt = new T.WebGLRenderTarget(W * 2, H * 2, { samples: 4 }); rt.texture.encoding = T.sRGBEncoding; const cr = new FIG.Crowd(FIG.packs[key], fig, S.sc); cr.begin(); const sc = fig.sc * INCH, h = FIG.height(fig); const who = o.who || { kind: 'rf' }; const n = o.n || 1; for (let i = 0; i < n; i++) { const a = o.pos ? o.pos(i) : [0, 0]; const c = cr.rig.clips[o.clip || 'i'][0]; cr.add(0, a[0], 0, a[1], (o.yaw || 0) + (a[2] || 0), sc, maskFor(fig, i === 0 ? who : { kind: 'rf' }, { chars: [{ bsb: o.bsb }] }, 3 + i * 7), 0, .5, c.row + Math.min(c.n - 1, (o.f || .3) * (c.n - 1) + i % 3), 0, 0, 0); } cr.end(); const cavL = fig.mount ? 1 : 0; const cm = S.cam; cm.aspect = W / H; let ty = o.ty != null ? o.ty : h * (cavL ? .70 : .74), d = o.d || (cavL ? 2.7 : 1.75) * h, pt = o.pitch == null ? .12 : o.pitch, yw = o.cy == null ? .55 : o.cy, fz = 0; const more = [];
     if (BEAST.test(fig.set)) { // machines with their crew, monsters: framed by their own size
       const mach = MACH.test(fig.set), L = fig.sz[1] * sc, WD = Math.min(fig.sz[0] * sc, L * 1.15), FY = -fig.lo[1] * sc, y0 = o.yaw || 0, cc = Math.cos(y0), ss = Math.sin(y0), row = cr.rig.clips.i[0].row, put = (n2, x, y, z, yy, k) => { const f2 = FIG.get(key, n2); if (!f2) return; const q = new FIG.Crowd(FIG.packs[key], f2, S.sc), c2 = q.rig.clips.i[0]; q.begin(); q.add(0, x * cc + z * ss, y, -x * ss + z * cc, y0 + yy, f2.sc * INCH * (k || 1), maskFor(f2, { kind: 'rf' }, { chars: [] }, 3 + more.length * 7), 0, .5, c2.row + 1, 0, 0, 0); q.end(); more.push(q); };
@@ -428,5 +792,6 @@ var V3 = { on: false, painting: false, ready: false, loading: false, failed: fal
     else if (fig.slow && o.map) { const R = h * 1.25; d = R / .425; ty = h * .42; o.R = R; } cm.position.set(Math.sin(yw) * Math.cos(pt) * d, ty + Math.sin(pt) * d, fz + Math.cos(yw) * Math.cos(pt) * d); cm.lookAt(0, ty, fz); cm.updateProjectionMatrix(); const oc = renderer.getClearColor(new T.Color()), oa = renderer.getClearAlpha(), oe = renderer.shadowMap.enabled; renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; renderer.render(S.sc, cm); renderer.toneMapping = tm; const px = new Uint8Array(W * H * 16); renderer.readRenderTargetPixels(rt, 0, 0, W * 2, H * 2, px); renderer.setRenderTarget(null); renderer.setClearColor(oc, oa); cr.dispose(); more.forEach((q) => q.dispose()); rt.dispose(); const cv2 = document.createElement('canvas'); cv2.R = o.R || 0; cv2.width = W * 2; cv2.height = H * 2; const g = cv2.getContext('2d'), id = g.createImageData(W * 2, H * 2); for (let y = 0; y < H * 2; y++) id.data.set(px.subarray((H * 2 - 1 - y) * W * 8, (H * 2 - y) * W * 8), y * W * 8); g.putImageData(id, 0, 0); return cv2; };
   V3.topView = (w, h) => { if (!ground) { ensureMap(); buildGround(); } const rt = new T.WebGLRenderTarget(w, h, { samples: 4 }); rt.texture.encoding = T.sRGBEncoding; const c = new T.OrthographicCamera(0, TABLE_W, 0, -TABLE_H, 1, 80); c.position.set(0, 60, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); c.updateProjectionMatrix(); const fg = scene.fog; scene.fog = null; ovG.clearRect(0, 0, ovCanvas.width, ovCanvas.height); ovTex.needsUpdate = true; for (const [k, q] of crowds) { q.begin(); if (!k.startsWith('world/')) q.end(); } const W = {}; for (const p of props) { if (outside(p.x, p.y) > 0) continue; const q = W[p.f] || (W[p.f] = crowd('world', p.f)); q.add(0, p.x, p.h, p.y, p.yaw, p.s, 0, 0, p.rnd, 0, 0, 0, 0); } for (const [k, q] of crowds) q.end(); sun.target.position.set(TABLE_W / 2, 0, TABLE_H / 2); sun.position.set(TABLE_W / 2 + mood.dir.x * 70, mood.dir.y * 70, TABLE_H / 2 + mood.dir.z * 70); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 150 }); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt); renderer.render(scene, c); const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); rt.dispose(); scene.fog = fg; sceneryAt = null; ovDirty = true; const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h; const g = cv2.getContext('2d'), id = g.createImageData(w, h); for (let y = 0; y < h; y++) id.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); g.putImageData(id, 0, 0); return cv2; };
   V3.dbgScene = () => scene; V3.dbgGroups = () => { const each = (w, fn) => { for (const [k, c] of crowds) if (k.startsWith('world/') === (w === 'world')) for (const l of c.L) fn(l.m); }; const hide = (w) => (on) => each(w, (m) => { m.scale.setScalar(1); m.layers[on ? 'enable' : 'disable'](0); }); return { sun, ground, water, figs: hide('figs'), world: hide('world'), cast: (w, on) => each(w, (m) => (m.castShadow = on)) }; };
-  V3.dbg = () => ({ lv: Q.lv, fps: V3.fps, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, props: props.length, tufts: tufts.length, actors: [...UN.values()].reduce((s, R) => s + R.A.length, 0), corpses: CORPSES.length, cam: { ...cam, p: pitchNow() } }); V3.renderer = () => renderer; V3.UN = UN; V3.corpses = () => CORPSES; V3.setClock = (t) => (clock = t);
+  V3.customTplOf = customTplOf;
+  V3.dbg = () => ({ lv: Q.lv, fps: V3.fps, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, props: props.length, tufts: tufts.length, actors: [...UN.values()].reduce((s, R) => s + R.A.length, 0), custom: custom3D.size, corpses: CORPSES.length, cam: { ...cam, p: pitchNow() } }); V3.customCount = () => custom3D.size; V3.renderer = () => renderer; V3.UN = UN; V3.corpses = () => CORPSES; V3.setClock = (t) => (clock = t);
 })();

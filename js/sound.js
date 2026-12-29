@@ -122,11 +122,11 @@ function soundTest() { SND.mode = SND.mode === 'off' ? 'all' : SND.mode; sndInit
 
 // ----- the guide's voice: short clips, played one after another through the same mixer -----
 const CLIPS = new Map(); const clipGet = (u) => { let p = CLIPS.get(u); if (!p) { p = sndGet(u).then(sndDecode).catch(() => null); CLIPS.set(u, p); if (CLIPS.size > 90) CLIPS.delete(CLIPS.keys().next().value); } return p; };
-const TALK = { s: null, id: 0, stop() { this.id++; if (this.s) { try { this.s.onended = null; this.s.stop(); } catch (e) {} this.s = null; } SND.talk = 0; musicVol(); } };
+const TALK = { s: null, id: 0, res: null, stop() { this.id++; if (this.s) { try { this.s.onended = null; this.s.stop(); } catch (e) {} this.s = null; } if (this.res) { const r = this.res; this.res = null; r(); } SND.talk = 0; musicVol(); } };
 async function talk(urls, onEach) { // resolves true when everything was said, false when something else interrupted
   TALK.stop(); const id = TALK.id, c = SND.ctx; if (!c || SND.mode === 'off') return true; SND.talk = 1; musicVol(); urls.slice(0, 4).forEach(clipGet);
-  for (let i = 0; i < urls.length; i++) { if (urls[i + 3]) clipGet(urls[i + 3]); const b = await clipGet(urls[i]); if (TALK.id !== id) return false; if (!b || c.state !== 'running') continue; await new Promise((ok) => { const s = TALK.s = c.createBufferSource(); s.buffer = b; s.connect(SND.vox); s.onended = ok; s.start(); setTimeout(ok, b.duration * 1000 + 400); }); if (TALK.id !== id) return false; }
-  SND.talk = 0; TALK.s = null; musicVol(); return true;
+  for (let i = 0; i < urls.length; i++) { if (urls[i + 3]) clipGet(urls[i + 3]); const b = await clipGet(urls[i]); if (TALK.id !== id) return false; if (!b || c.state !== 'running') continue; await new Promise((ok) => { TALK.res = ok; const s = TALK.s = c.createBufferSource(); s.buffer = b; s.connect(SND.vox); s.onended = () => { if (TALK.res === ok) TALK.res = null; ok(); }; s.start(); setTimeout(() => { if (TALK.res === ok) { TALK.res = null; ok(); } }, b.duration * 1000 + 400); }); if (TALK.id !== id) return false; }
+  SND.talk = 0; TALK.s = null; TALK.res = null; musicVol(); return true;
 }
 const SMODES = [['all', '🔊'], ['fx', '🔉'], ['off', '🔇']];
 setTimeout(() => { if (SND.mode !== 'off') sndLoad(); }, 1200);

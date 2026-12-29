@@ -31,15 +31,67 @@ function renderTop() {
 let titleT; function title(a, b, ms = 1300) { const t = $('#title'); t.innerHTML = `<b>${a}</b><span>${b || ''}</span>`; t.classList.add('show'); clearTimeout(titleT); titleT = setTimeout(() => t.classList.remove('show'), ms); }
 
 // ---------- pictures of the units, taken from the 3D figures ----------
-const PIC = new Map(); const picKey = (u) => { const ch = u.chars.length && u.rf === 0 ? 0 : -1; const f = V3.ready && V3.figFor(u, ch < 0 ? { kind: 'rf' } : { kind: 'char', i: 0 }); return f && f.name ? f.key + '|' + f.name : ''; };
-function pic(u, w = 144, h = 144) { const k = picKey(u); if (!k) return null; const kk = k + w; if (!PIC.has(kk)) { const [a, b] = k.split('|'); let c = null; try { c = V3.snapshot(a, b, { w: w / 2, h: h / 2 }); } catch (e) { console.warn(e); } PIC.set(kk, c); } return PIC.get(kk); }
+const PIC = new Map();
+function customPicInfo(u, who) {
+  if (typeof MODELS3D === 'undefined' || !u) return null;
+  if (u.chars && u.chars.length) {
+    const ch = who && who.kind === 'char' ? u.chars[who.i] : (u.rf === 0 ? u.chars[0] : null);
+    const mt = ch && MODELS3D.mountTpl ? MODELS3D.mountTpl(ch.mount || '') : null;
+    if (mt) return { tpl: mt, mount: ch.mount || '', char: true };
+  }
+  if (MODELS3D.has(u.tpl)) return { tpl: u.tpl, mount: '', char: u.rf === 0 && !!(u.chars && u.chars.length) };
+  return null;
+}
+const picKey = (u) => {
+  const ch = u.chars.length && u.rf === 0 ? 0 : -1;
+  const who = ch < 0 ? { kind: 'rf' } : { kind: 'char', i: 0 };
+  const ci = customPicInfo(u, who);
+  if (ci) return `custom|${ci.tpl}|${ci.char ? 1 : 0}|${ci.mount}`;
+  const f = V3.ready && V3.figFor(u, who);
+  return f && f.name ? f.key + '|' + f.name : '';
+};
+function pic(u, w = 144, h = 144) { const k = picKey(u); if (!k) return null; const kk = k + w; if (!PIC.has(kk)) { const p = k.split('|'); let c = null; try { c = p[0] === 'custom' ? V3.snapshot('', p[1], { w: w / 2, h: h / 2, tpl: p[1], char: p[2] === '1', mount: p[3] || '' }) : V3.snapshot(p[0], p[1], { w: w / 2, h: h / 2 }); } catch (e) { console.warn(e); } if (!c) return null; PIC.set(kk, c); } return PIC.get(kk); }
 const copy = (c) => { if (!c) return document.createElement('canvas'); const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d; };
 
 // ---------- unit cards ----------
 let cardSig = ''; const CARD = new Map();
 function renderCards() {
-  const B = $('#cards'); if (!G.units.length || G.over) { B.innerHTML = ''; cardSig = ''; return; } const list = G.units.filter((u) => u.side === UI.playerSide); const sig = list.map((u) => u.uid).join(); if (sig !== cardSig) { cardSig = sig; B.innerHTML = ''; CARD.clear(); for (const u of list) { const c = el('<button class="c"><span class="g"></span><span class="q"></span><span class="n"></span><span class="h"><i></i></span></button>'); c.setAttribute('aria-label', nm(u)); const p = pic(u); if (p) c.prepend(copy(p)); c.onclick = () => cardTap(u); B.appendChild(c); CARD.set(u.uid, c); } }
-  for (const u of list) { const c = CARD.get(u.uid); const n = alive(u) ? countOf(u) : 0; c.querySelector('.q').textContent = n ? countTxt(u) : '✕'; c.querySelector('.n').textContent = nm(u); c.querySelector('.h i').style.width = 100 * n / fullOf(u) + '%'; const act = alive(u) && isPlayerTurn() && G.phase !== 'deploy' && !UI.busy; c.className = 'c' + (UI.sel === u ? ' on' : '') + (!alive(u) ? ' dead' : act ? (canActNow(u) ? ' can' : ' done') : ''); c.querySelector('.g').innerHTML = alive(u) ? fxMark(u) + (u.st.fleeing ? svg(IC.flag, 16, 2.4) : isEngaged(u) ? svg(IC.fight, 16, 2.4) : '') : ''; }
+  const B = $('#cards');
+  const reserve = G.phase === 'deploy' && G.deployMode === 'manual' && G.reserve && G.reserve[UI.playerSide] ? G.reserve[UI.playerSide] : [];
+  const placed = G.units.filter((u) => u.side === UI.playerSide);
+  const list = [...placed, ...reserve];
+  if (!list.length || G.over) { B.innerHTML = ''; cardSig = ''; return; }
+  const resSet = new Set(reserve.map((u) => u.uid));
+  const sig = list.map((u) => `${u.uid}:${resSet.has(u.uid) ? 'r' : 'p'}`).join();
+  if (sig !== cardSig) {
+    cardSig = sig; B.innerHTML = ''; CARD.clear();
+    for (const u of list) {
+      const c = el('<button class="c"><span class="g"></span><span class="q"></span><span class="n"></span><span class="h"><i></i></span></button>');
+      c.setAttribute('aria-label', nm(u));
+      const p = pic(u);
+      if (p) c.prepend(copy(p));
+      c.onclick = () => resSet.has(u.uid) ? reserveCardTap(u) : cardTap(u);
+      B.appendChild(c); CARD.set(u.uid, c);
+    }
+  }
+  for (const u of list) {
+    const c = CARD.get(u.uid);
+    const isRes = resSet.has(u.uid);
+    const n = isRes ? countOf(u) : (alive(u) ? countOf(u) : 0);
+    c.querySelector('.q').textContent = isRes ? 'Place' : (n ? countTxt(u) : '✕');
+    c.querySelector('.n').textContent = nm(u);
+    c.querySelector('.h i').style.width = 100 * n / fullOf(u) + '%';
+    const act = !isRes && alive(u) && isPlayerTurn() && G.phase !== 'deploy' && !UI.busy;
+    const sel = isRes ? UI.placing === u : UI.sel === u;
+    c.className = 'c' + (isRes ? ' res' : '') + (sel ? ' on' : '') + (!isRes && !alive(u) ? ' dead' : act ? (canActNow(u) ? ' can' : ' done') : '');
+    c.querySelector('.g').innerHTML = !isRes && alive(u) ? fxMark(u) + (u.st.fleeing ? svg(IC.flag, 16, 2.4) : isEngaged(u) ? svg(IC.fight, 16, 2.4) : '') : '';
+  }
+}
+function reserveCardTap(u) {
+  const key = 'res:' + u.uid;
+  if (UI.placing === u && !UI.busy && UI.cardKey === key) { openUnit(u); return; }
+  UI.cardKey = key;
+  if (!UI.busy) { UI.placing = u; UI.sel = null; renderPanel(); draw(); }
 }
 function cardTap(u) { if (!alive(u)) return; const key = [u.uid, G.sub, G.turnNo].join(); if (UI.sel === u && !UI.busy && UI.cardKey === key) { openUnit(u); return; } UI.cardKey = key; if (UI.busy) { if (V3.on) V3.gotoUnit(u); return; } const c = centre(fpOf(u)); if (G.phase === 'deploy') { UI.sel = u; renderPanel(); draw(); } else { onTap(c); if (UI.sel !== u) { UI.sel = u; renderPanel(); draw(); } } if (V3.on) { const go = G.phase === 'move' || G.phase === 'shoot' || G.phase === 'strategy'; V3.gotoUnit(u, .6, clamp(V3.cam.dist, go ? 22 : 14, 32), go ? 4.5 : 0); } else { const r = cv.getBoundingClientRect(); view.ox = r.width / 2 - c.x * view.scale; view.oy = r.height * .4 - c.y * view.scale; draw(); } }
 function openUnit(u) { $('#unitIn').innerHTML = ''; $('#unitIn').appendChild(el('<div>' + unitCard(u) + '</div>')); const p = pic(u, 224, 224); const h = $('#unitIn .uhead'); if (h && p) h.prepend(copy(p)); $('#unitH').textContent = nm(u); sheet('unit'); }
@@ -79,9 +131,37 @@ function drawSpellAids() { if (!UI.spell || UI.busy || !isPlayerTurn()) return; 
   if (UI.spellSpot) { if (s.then === 'step' && UI.spellTarget) { const t = UI.spellTarget; pathPoly(poly({ ...fpOf(t), p: UI.spellSpot })); ctx.fillStyle = 'rgba(200,164,255,.3)'; ctx.fill(); ctx.strokeStyle = '#e2ccff'; ctx.lineWidth = 2.5; ctx.stroke(); arrow(centre(fpOf(t)), centre({ ...fpOf(t), p: UI.spellSpot }), '#c8a4ff', 3); } else { const q = W2S(UI.spellSpot); ctx.beginPath(); ctx.arc(q.x, q.y, (s.vort ? s.vort.r : 1) * sc, 0, 7); ctx.fillStyle = 'rgba(200,164,255,.35)'; ctx.fill(); ctx.strokeStyle = '#e2ccff'; ctx.lineWidth = 3; ctx.stroke(); } } if (UI.spellTarget && UI.spellTarget !== u && alive(UI.spellTarget) && !UI.spellSpot) arrow(centre(fpOf(u)), centre(fpOf(UI.spellTarget)), '#c8a4ff', 4); }
 function arrow(a, b, col, w) { const s = W2S(a), e = W2S(b), d = Math.hypot(e.x - s.x, e.y - s.y); if (d < 6) return; const ux = (e.x - s.x) / d, uy = (e.y - s.y) / d, h = Math.min(16, d * .4); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = w + 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(e.x - ux * h, e.y - uy * h); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x - ux * h - uy * h * .6, e.y - uy * h + ux * h * .6); ctx.lineTo(e.x - ux * h + uy * h * .6, e.y - uy * h - ux * h * .6); ctx.closePath(); ctx.fill(); ctx.lineCap = 'butt'; }
 function drawUnit(u) {
-  const mine = u.side === UI.playerSide, sel = UI.sel === u, fp = fpOf(u), P = poly({ ...fp, w: fp.w + .16, d: fp.d + .16, p: V.add(fp.p, V.mul(fwd(fp.a), .08)) }); if (!V3.painting) drawBlock(u, fp);
-  pathPoly(P); ctx.lineWidth = sel ? 4 : 1.8; ctx.strokeStyle = sel ? '#ffe9bd' : mine ? (canActNow(u) && G.phase !== 'deploy' ? 'rgba(150,232,110,.95)' : 'rgba(233,201,135,.45)') : 'rgba(224,92,62,.75)'; ctx.stroke(); if (sel) { ctx.fillStyle = 'rgba(255,217,138,.12)'; ctx.fill(); }
-  const f = fwd(fp.a), r = rightV(fp.a), t = W2S(V.add(fp.p, V.mul(f, .75))), l = W2S(V.add(V.add(fp.p, V.mul(f, .18)), V.mul(r, -.42))), q = W2S(V.add(V.add(fp.p, V.mul(f, .18)), V.mul(r, .42))); ctx.fillStyle = sel ? '#ffe9bd' : mine ? 'rgba(233,201,135,.85)' : 'rgba(232,105,74,.9)'; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(l.x, l.y); ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.fill();
+  const mine = u.side === UI.playerSide, sel = UI.sel === u, fp = fpOf(u);
+  const canA = canActNow(u) && G.phase !== 'deploy';
+  const P = poly({ ...fp, w: fp.w + .22, d: fp.d + .22, p: V.add(fp.p, V.mul(fwd(fp.a), .11)) });
+  const Pi = poly({ ...fp, w: Math.max(.2, fp.w - .08), d: Math.max(.2, fp.d - .08), p: V.add(fp.p, V.mul(fwd(fp.a), -.04)) });
+  if (!V3.painting) drawBlock(u, fp);
+  // Premium dark-beveled tabletop movement tray (replaces harsh flat white box)
+  pathPoly(P);
+  ctx.fillStyle = sel ? 'rgba(255,217,138,.18)' : mine ? 'rgba(24,18,12,.38)' : 'rgba(42,14,10,.38)';
+  ctx.fill();
+  ctx.lineWidth = sel ? 4.5 : 3.2;
+  ctx.strokeStyle = 'rgba(10,8,6,.55)';
+  ctx.stroke();
+  ctx.lineWidth = sel ? 2.6 : 1.6;
+  ctx.strokeStyle = sel ? '#ffe9bd' : mine ? (canA ? 'rgba(128,224,96,.92)' : 'rgba(196,158,92,.62)') : 'rgba(198,84,58,.78)';
+  ctx.stroke();
+  // Subtle inner metallic rim
+  pathPoly(Pi);
+  ctx.lineWidth = 1.0;
+  ctx.strokeStyle = sel ? 'rgba(255,235,180,.55)' : mine ? 'rgba(218,184,116,.28)' : 'rgba(232,120,90,.28)';
+  ctx.stroke();
+  // Brass corner rivets on movement tray
+  const cns = corners({ ...fp, w: fp.w + .10, d: fp.d + .10, p: V.add(fp.p, V.mul(fwd(fp.a), .05)) });
+  ctx.fillStyle = sel ? '#ffe9bd' : mine ? 'rgba(220,182,108,.78)' : 'rgba(224,112,84,.78)';
+  for (const pt of [cns.fl, cns.fr, cns.bl, cns.br]) {
+    const sc = W2S(pt);
+    ctx.beginPath(); ctx.arc(sc.x, sc.y, sel ? 3.2 : 2.1, 0, 7); ctx.fill();
+  }
+  // Directional front chevron
+  const f = fwd(fp.a), r = rightV(fp.a), t = W2S(V.add(fp.p, V.mul(f, .80))), l = W2S(V.add(V.add(fp.p, V.mul(f, .20)), V.mul(r, -.44))), q = W2S(V.add(V.add(fp.p, V.mul(f, .20)), V.mul(r, .44)));
+  ctx.fillStyle = sel ? '#ffe9bd' : mine ? 'rgba(226,192,118,.86)' : 'rgba(228,108,76,.88)';
+  ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(l.x, l.y); ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.fill();
 }
 function drawShootAids() { const u = UI.sel; if (!u || G.sub !== 'shoot' || u.side !== UI.playerSide || !isPlayerTurn() || !canShoot(u) || UI.spell) return; const W = WEAPONS[shooterWeapon(u)], fp = fpOf(u), c = corners(fp); if (W.mode) drawMark(u, W); if (isWM(u)) { const s = W2S(centre(fp)); for (const [R, col] of [[W.range, 'rgba(190,224,255,.5)'], ...(W.min ? [[W.min, 'rgba(255,120,80,.6)']] : [])]) { ctx.beginPath(); ctx.arc(s.x, s.y, R * view.scale, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke(); } return; } for (const [R, a] of W.mode === 'flame' || W.mode === 'dirge' ? [[W.range, .10]] : [[W.range, .10], [W.range / 2, .10]]) { ctx.beginPath(); const s = W2S(c.fl); ctx.moveTo(s.x, s.y); const a0 = fp.a - Math.PI / 4, a1 = fp.a + Math.PI / 4; for (let k = 0; k <= 10; k++) { const t = a0 + (Math.PI / 4) * k / 10, p = W2S(V.add(c.fl, V.mul(fwd(t), R))); ctx.lineTo(p.x, p.y); } for (let k = 0; k <= 10; k++) { const t = fp.a + (Math.PI / 4) * k / 10, p = W2S(V.add(c.fr, V.mul(fwd(t), R))); ctx.lineTo(p.x, p.y); } const e = W2S(c.fr); ctx.lineTo(e.x, e.y); ctx.closePath(); ctx.fillStyle = `rgba(168,212,255,${a})`; ctx.fill(); ctx.strokeStyle = 'rgba(190,224,255,.55)'; ctx.lineWidth = 1.5; ctx.stroke(); } }
 function drawMoveAids() { const u = UI.sel; if (!u || G.sub !== 'move' || !canMove(u) || !UI.mp || !isPlayerTurn()) return; const fp = fpOf(u), B = budget(); pathPoly(poly({ p: V.add(fp.p, V.mul(fwd(fp.a), B)), a: fp.a, w: fp.w, d: B })); ctx.fillStyle = 'rgba(255,217,138,.16)'; ctx.fill(); ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(255,217,138,.8)'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]); if (!UI.march) { pathPoly(poly({ p: V.sub(fp.p, V.mul(fwd(fp.a), fp.d)), a: fp.a, w: fp.w, d: B / 2 })); ctx.fillStyle = 'rgba(255,217,138,.08)'; ctx.fill(); }
@@ -94,7 +174,21 @@ function drawZones(v) {
 // the flat map: the same ground seen from straight above, with the figures as pieces
 let MAPIMG = null, MAPSEED = null; const TOP = new Map();
 function drawMap() { ensureMap(); if (MAPSEED !== G.map.seed && V3.ready) { try { MAPIMG = V3.topView(2016, 1344); MAPSEED = G.map.seed; } catch (e) { MAPIMG = null; } } const a = W2S({ x: 0, y: 0 }); if (MAPIMG && MAPSEED === G.map.seed) { ctx.imageSmoothingEnabled = true; ctx.drawImage(MAPIMG, a.x, a.y, TABLE_W * view.scale, TABLE_H * view.scale); } else { ctx.fillStyle = '#4a5a30'; ctx.fillRect(a.x, a.y, TABLE_W * view.scale, TABLE_H * view.scale); for (const f of G.map.features) { ctx.fillStyle = { wood: '#2c4020', hill: '#6d7a3e', pond: '#2f5f6b', house: '#6a4a34', field: '#7a6236' }[f.kind]; if (f.poly && ctx.fillStyle) { pathPoly(f.poly); ctx.fill(); } if (f.kind === 'river') { ctx.strokeStyle = '#2f5f6b'; ctx.lineWidth = f.w * view.scale; ctx.beginPath(); f.pts.forEach((q, i) => { const s = W2S(q); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.stroke(); } } } }
-function topPic(u, who) { if (!V3.ready) return null; const f = V3.figFor(u, who); if (!f || !f.name) return null; const k = [f.key, f.name, who.kind, who.std, who.mus].join(); if (!TOP.has(k)) { let c = null; try { const cav = u.troop.cav || u.bodyProf; c = V3.snapshot(f.key, f.name, { w: 56, h: 56, who, map: isWM(u) || isBig(u) || u.tpl === 'ironblaster', pitch: 1.02, cy: Math.PI, yaw: 0, ty: cav ? .75 : .55, d: cav ? 9 : 6.6 }); } catch (e) {} TOP.set(k, c); } return TOP.get(k); }
+function topPic(u, who) {
+  if (!V3.ready) return null;
+  const ci = customPicInfo(u, who);
+  if (ci) {
+    const ck = `custom|${ci.tpl}|${ci.char ? 1 : 0}|${ci.mount}|top`;
+    if (!TOP.has(ck)) {
+      let c = null;
+      try { c = V3.snapshot('', ci.tpl, { w: 72, h: 72, map: true, tpl: ci.tpl, char: ci.char, mount: ci.mount, pitch: 1.02, cy: Math.PI }); } catch (e) {}
+      if (!c) return null;
+      TOP.set(ck, c);
+    }
+    return TOP.get(ck);
+  }
+  const f = V3.figFor(u, who); if (!f || !f.name) return null; const k = [f.key, f.name, who.kind, who.std, who.mus].join(); if (!TOP.has(k)) { let c = null; try { const cav = u.troop.cav || u.bodyProf; c = V3.snapshot(f.key, f.name, { w: 56, h: 56, who, map: isWM(u) || isBig(u) || u.tpl === 'ironblaster', pitch: 1.02, cy: Math.PI, yaw: 0, ty: cav ? .75 : .55, d: cav ? 9 : 6.6 }); } catch (e) {} TOP.set(k, c); } return TOP.get(k);
+}
 function drawBlock(u, fp) { const col = u.side === UI.playerSide ? 'rgba(40,30,14,.62)' : 'rgba(58,16,10,.62)'; pathPoly(poly(fp)); ctx.fillStyle = col; ctx.fill(); const k = view.scale, big = Math.max(u.base.w * 1.75, u.base.d * 1.3) * k; for (const s of modelSlots(u).slice().sort((a, b) => a.c.y - b.c.y)) { const p = W2S(s.c), im = topPic(u, s.who); if (!im) { pathPoly(s.poly); ctx.strokeStyle = 'rgba(233,201,135,.5)'; ctx.lineWidth = 1; ctx.stroke(); continue; } ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(u.a + Math.PI / 2 + (u.st.fleeing ? 0 : 0)); if (u.st.fleeing) ctx.globalAlpha = .6; const sz = im.R ? im.R * k : big; ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz); ctx.restore(); }
   const n = nm(u) + ' ' + countTxt(u), b = W2S(V.sub(centre(fp), V.mul(fwd(fp.a), fp.d / 2 + .8))); ctx.font = `700 ${clamp(k * .85, 11, 15)}px 'Alegreya Sans', sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(10,8,5,.85)'; ctx.strokeText(n, b.x, b.y + 4); ctx.fillStyle = u.side === UI.playerSide ? '#ffe9bd' : '#ffc2ae'; ctx.fillText(n, b.x, b.y + 4); ctx.textAlign = 'left'; }
 function sizeMap() { const r = $('#stage').getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); cv.width = r.width * d; cv.height = r.height * d; cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; ctx.setTransform(d, 0, 0, d, 0, 0); }
@@ -140,10 +234,31 @@ async function chooseSpells(c) {
   const into = await modal(`${c.name} draws`, `${w.spells.map(tell).join('<br>')}<br><br>He may give ${w.spells.length === 1 ? 'it' : 'one of them'} back and take one of these instead:`, [...swapsFor(c).map((s) => [`<b>${s.name}</b> <span class="muted small">${s.cv}+ · ${s.desc}</span>`, s.id]), ['Keep them', null]]); if (into) { const out = w.spells.length > 1 ? await modal('Which one does he give back?', '', w.spells.map((id) => [`<b>${name(id)}</b>`, id])) : w.spells[0]; swapSpell(c, out, into); } w.set = true; renderPanel(); draw();
 }
 function renderManualDeploy(P, A) {
-  const mine = G.reserve[UI.playerSide], foe = G.reserve[1 - UI.playerSide]; if (!mine.length && !foe.length) { P.append(el(`<div><h4>Both armies stand ready</h4><p class="hint">${G.firstDone === UI.playerSide ? 'You finished first: +1 on the roll for the first turn.' : 'The computer finished first and gets +1 on the roll for the first turn.'}</p></div>`)); if (UI.sel) P.append(strip(UI.sel)); wizardLine(P); A.append(btn(say('Start the battle', 'Deployment done'), startBattle, 'cta')); return; }
-  if (!mine.length) { P.append(el(`<div><h4>Your army is down</h4><p class="hint">The computer places its last ${foe.length}.</p></div>`)); return; } const u = UI.placing; P.append(head('manual', `${mine.length} left · enemy ${foe.length}`));
-  if (u) { P.append(strip(u)); const r = el('<div class="row"></div>'); if (!solo(u)) r.append(btn('Narrower', () => { u.files = Math.max(1, u.files - 1); renderPanel(); }, 'b2'), btn(`${u.files} wide`, () => openUnit(u), 'b2 on'), btn('Wider', () => { u.files = Math.min(modelCount(u), u.files + 1); renderPanel(); }, 'b2')); r.append(btn('Other unit', () => { UI.placing = null; renderPanel(); }, 'b2')); P.append(r); return; }
-  const r = el('<div class="row"></div>'); for (const x of mine) r.append(btn(`${nm(x)} <span class="muted">${modelCount(x)}</span>`, () => { UI.placing = x; UI.sel = null; renderPanel(); draw(); }, 'b2')); P.append(r);
+  const mine = G.reserve[UI.playerSide], foe = G.reserve[1 - UI.playerSide];
+  if (!mine.length && !foe.length) { P.append(el(`<div><h4>Both armies stand ready</h4><p class="hint">${G.firstDone === UI.playerSide ? 'You finished first: +1 on the roll for the first turn.' : 'The computer finished first and gets +1 on the roll for the first turn.'}</p></div>`)); if (UI.sel) P.append(strip(UI.sel)); wizardLine(P); A.append(btn(say('Start the battle', 'Deployment done'), startBattle, 'cta')); return; }
+  if (!mine.length) { P.append(el(`<div><h4>Your army is down</h4><p class="hint">The computer places its last ${foe.length}.</p></div>`)); return; }
+  const u = UI.placing; P.append(head('manual', `${mine.length} left · enemy ${foe.length}`));
+  if (u) {
+    const wrap = el('<div class="dep-sel"></div>');
+    const p = pic(u, 144, 144);
+    if (p) { const th = el('<div class="dep-pic"></div>'); th.append(copy(p)); wrap.append(th); }
+    wrap.append(strip(u));
+    P.append(wrap);
+    const r = el('<div class="row"></div>');
+    if (!solo(u)) r.append(btn('Narrower', () => { u.files = Math.max(1, u.files - 1); renderPanel(); }, 'b2'), btn(`${u.files} wide`, () => openUnit(u), 'b2 on'), btn('Wider', () => { u.files = Math.min(modelCount(u), u.files + 1); renderPanel(); }, 'b2'));
+    r.append(btn('Details', () => openUnit(u), 'b2'), btn('Other unit', () => { UI.placing = null; renderPanel(); }, 'b2'));
+    P.append(r);
+    return;
+  }
+  const r = el('<div class="dep-list"></div>');
+  for (const x of mine) {
+    const b = btn('', () => { UI.placing = x; UI.sel = null; renderPanel(); draw(); }, 'b2 dep-btn');
+    const p = pic(x, 96, 96);
+    if (p) b.append(copy(p));
+    b.append(el(`<span><b>${nm(x)}</b><small class="muted">${countTxt(x)}${solo(x) && woundsOf(x) > 1 ? ' W' : ''}</small></span>`));
+    r.append(b);
+  }
+  P.append(r);
 }
 // lasting spells of the enemy that one of my wizards may try to end
 function renderRip(P) {
@@ -219,13 +334,93 @@ var trayResolve = null; function waitTap(label, soft) { return new Promise((res)
 function duelBars() { const T = $('#tray'), d = UI.duel; const V_ = T.querySelector('.vs'), B = T.querySelector('.bars'); if (!d) { V_.classList.add('hide'); B.classList.add('hide'); return; } const me = d.a.side === UI.playerSide ? d.a : d.b, en = me === d.a ? d.b : d.a; V_.classList.remove('hide'); B.classList.remove('hide'); V_.innerHTML = `<span>${nm(me)} ${countTxt(me)}</span><span>${countTxt(en)} ${nm(en)}</span>`; B.innerHTML = [me, en].map((u) => `<div><i style="width:${100 * countOf(u) / fullOf(u)}%"></i></div>`).join(''); }
 const STEP = { hit: ['Roll to hit', 'to hit'], wound: ['Roll to wound', 'to wound'], saved: ['Roll saves', 'to save'] };
 async function showDice(rolls, info) {
-  if (UI.leave || ((UI.speed === 'fast' || V3.skipping) && !TUT.on)) return; const mine = info.roller === UI.playerSide, T = $('#tray'); T.classList.add('show'); $('#dock').classList.add('hide'); duelBars(); const w = STEP[info.good]; const box = T.querySelector('.dice'), n = rolls.length; box.style.setProperty('--ds', (n > 34 ? 25 : n > 20 ? 30 : n > 12 ? 35 : 42) + 'px');
-  T.querySelector('.tt').textContent = UI.duel && w ? '' : info.title || 'Dice'; T.querySelector('.tt').classList.toggle('hide', !!(UI.duel && w)); T.querySelector('.ts').innerHTML = `<em class="${mine ? '' : 'foe'}">${mine ? 'You' : 'Enemy'}:</em> ${UI.duel && w ? `${n} ${n === 1 ? 'die' : 'dice'} ${w[1]}${info.need ? (info.need > 6 ? ', impossible' : `, ${info.need}+ needed`) : ''}` : info.step || ''}`; T.querySelector('.th').textContent = info.explain ? info.explain.text : info.hint || ''; box.innerHTML = rolls.map(() => '<div class="die">6</div>').join(''); T.querySelector('.tr').textContent = ''; T.querySelector('.texp').textContent = '';
+  if (UI.leave || ((UI.speed === 'fast' || V3.skipping) && !TUT.on)) return;
+  const mine = info.roller === UI.playerSide, T = $('#tray');
+  const use3D = typeof DICE3D !== 'undefined';
+  const theme = use3D ? DICE3D.themeForSide(info.roller) : null;
+  if (use3D) DICE3D.applyTheme(T, theme, rolls.length);
+  T.classList.add('show'); $('#dock').classList.add('hide'); duelBars();
+  const w = STEP[info.good]; const box = T.querySelector('.dice'), n = rolls.length;
+  if (!use3D) box.style.setProperty('--ds', (n > 34 ? 25 : n > 20 ? 30 : n > 12 ? 35 : 42) + 'px');
+  T.querySelector('.tt').textContent = UI.duel && w ? '' : (info.title || 'Dice') + (theme ? ` · ${theme.name}` : '');
+  T.querySelector('.tt').classList.toggle('hide', !!(UI.duel && w));
+  T.querySelector('.ts').innerHTML = `<em class="${mine ? '' : 'foe'}">${mine ? 'You' : 'Enemy'}:</em> ${UI.duel && w ? `${n} ${n === 1 ? 'die' : 'dice'} ${w[1]}${info.need ? (info.need > 6 ? ', impossible' : `, ${info.need}+ needed`) : ''}` : info.step || ''}`;
+  // Dedicated color-legend strip right above the felt tray (shows color dot + role + live success count)
+  const thEl = T.querySelector('.th');
+  if (use3D && info.tags && info.tags.length) {
+    thEl.innerHTML = `<div class="legend-strip">${DICE3D.renderColorChips(info, rolls, false)}</div>`;
+  } else {
+    thEl.innerHTML = info.legend ? `<div class="dice-legend">${info.legend}</div>` : '';
+  }
+  // Start with an EMPTY felt tray (no pre-placed dice until rolled!)
+  box.innerHTML = use3D ? '<div class="tray-empty-hint">Ready to roll…</div>' : '';
+  T.querySelector('.tr').textContent = '';
+  // Put extra explanation words cleanly in the subtle footer caption outside the dice area
+  const footerNote = info.explain ? info.explain.text : (info.hint || '');
+  T.querySelector('.texp').textContent = footerNote;
   const tut = TUT.on; let dk = null; UI.strikers = info.strikers ? { polys: info.strikers, side: info.roller } : null; draw();
-  if (tut) { dk = dvKind(info); let intro = dvIntro(dk); if (info.explain && intro && intro.startsWith('short-')) intro = null; const keys = [...(intro ? [intro] : []), ...(info.explain ? info.explain.keys : [])]; if (keys.length) { T.querySelector('.texp').textContent = dvText(keys); await dvSpeak(keys); } }
-  if (mine && UI.speed === 'tap') { if (!tut) narrate('dice', true); await waitTap(w ? w[0] : n === 1 ? 'Roll the die' : 'Roll the dice'); } else await sleepMs(180);
-  SFX('dice', { n }); const E = [...box.children]; E.forEach((d) => { d.classList.add('roll'); d.style.animationDelay = -Math.random() * 300 + 'ms'; }); const t0 = performance.now(); while (performance.now() - t0 < 520) { E.forEach((d) => { const k = Math.floor(Math.random() * 6); d.textContent = info.faces ? info.faces[k] : 1 + k; }); await sleepMs(60); }
-  E.forEach((d, i) => { d.classList.remove('roll'); d.textContent = info.faces ? info.faces[rolls[i] - 1] : rolls[i]; if (info.faces && /[✸◎]/.test(d.textContent)) d.classList.add(d.textContent === '✸' ? 'bad' : 'good'); const ok = dieOK(info, rolls[i], i); if (ok === true) d.classList.add(info.good === 'saved' ? 'saved' : 'good'); else if (ok === false) d.classList.add('bad'); }); let res = '';
+  if (tut) {
+    $('#skip').classList.add('show');
+    dk = dvKind(info); let intro = dvIntro(dk); if (info.explain && intro && intro.startsWith('short-')) intro = null;
+    const keys = [...(intro ? [intro] : []), ...(info.explain ? info.explain.keys : [])];
+    if (keys.length) { T.querySelector('.texp').textContent = dvText(keys); await dvSpeak(keys); }
+  }
+  if (mine && UI.speed === 'tap') { if (!tut) narrate('dice', true); await waitTap(w ? w[0] : n === 1 ? 'Roll the die' : 'Roll the dice'); } else await sleepMs(220);
+  SFX('dice', { n });
+  // Now spawn & throw the 3D dice INTO the empty tray with a staggered ~1.3s bounce & tumble!
+  box.innerHTML = rolls.map((r, i) => use3D
+    ? DICE3D.makeDieHTML(r, theme, info.tags && info.tags[i], info.faces ? info.faces[r - 1] : null)
+    : `<div class="die${info.tags && info.tags[i] ? ' d-' + info.tags[i] : ''}">6</div>`).join('');
+  const E = [...box.children];
+  if (use3D) {
+    E.forEach((d, i) => {
+      const val = rolls[i];
+      const cube = d.querySelector('.cube3d');
+      const delay = Math.min(360, (i % 10) * 38);
+      d.style.animationDelay = delay + 'ms';
+      d.classList.add('throwing');
+      if (cube) {
+        cube.style.setProperty('--end-rot', DICE3D.FACE_ROT[val] || DICE3D.FACE_ROT[1]);
+        cube.style.animationDelay = delay + 'ms';
+        cube.classList.add('tumble-in');
+      }
+    });
+    // Wait for the ~1.3s staggered throw, bounce & tumble animation to finish
+    await sleepMs(1320);
+    if (info.rerollMask && info.rerollMask.some(Boolean)) {
+      E.forEach((d, i) => { if (info.rerollMask[i]) d.classList.add('reroll'); });
+      await sleepMs(320);
+    }
+    E.forEach((d, i) => {
+      d.classList.remove('throwing', 'tumble', 'roll');
+      const val = rolls[i];
+      const cube = d.querySelector('.cube3d');
+      if (cube) {
+        cube.classList.remove('tumble-in');
+        cube.style.transform = DICE3D.FACE_ROT[val] || DICE3D.FACE_ROT[1];
+      } else {
+        const sp = d.querySelector('.die-special');
+        if (sp) sp.textContent = info.faces ? info.faces[val - 1] : val;
+      }
+      if (info.faces && /[✸◎]/.test(info.faces[val - 1])) d.classList.add(info.faces[val - 1] === '✸' ? 'bad' : 'good');
+      const ok = dieOK(info, val, i);
+      if (ok === true) d.classList.add(info.good === 'saved' ? 'saved' : 'good');
+      else if (ok === false) d.classList.add('bad');
+      const tip = DICE3D.tooltipText(val, info, i);
+      d.title = tip;
+      d.onclick = (ev) => { ev.stopPropagation(); toast(tip); };
+    });
+    // Update dedicated color-legend header strip with exact per-color success counts!
+    if (info.tags && info.tags.length) {
+      thEl.innerHTML = `<div class="legend-strip">${DICE3D.renderColorChips(info, rolls, true)}</div>`;
+    }
+  } else {
+    E.forEach((d) => { d.classList.add('roll'); d.style.animationDelay = -Math.random() * 300 + 'ms'; });
+    const t0 = performance.now();
+    while (performance.now() - t0 < 520) { E.forEach((d) => { const k = Math.floor(Math.random() * 6); d.textContent = info.faces ? info.faces[k] : 1 + k; }); await sleepMs(60); }
+    E.forEach((d, i) => { d.classList.remove('roll'); d.textContent = info.faces ? info.faces[rolls[i] - 1] : rolls[i]; if (info.faces && /[✸◎]/.test(d.textContent)) d.classList.add(d.textContent === '✸' ? 'bad' : 'good'); const ok = dieOK(info, rolls[i], i); if (ok === true) d.classList.add(info.good === 'saved' ? 'saved' : 'good'); else if (ok === false) d.classList.add('bad'); });
+  }
+  let res = '';
   if (info.say) res = info.say(rolls);
   else if (info.keepHigh) { const hi = info.keepLow ? Math.min(...rolls) : Math.max(...rolls), k = rolls.indexOf(hi); E.forEach((e, i) => e.classList.add(i === k ? 'good' : 'bad')); res = info.move ? `${info.move} + ${hi} = ${info.move + hi}″${info.need ? ` of ${fmt(info.need)}` : ''}` : (info.keepLow ? 'Lower die: ' : 'Higher die: ') + hi; }
   else if (info.brk) { const n = rolls.reduce((a, b) => a + b, 0), { ld, diff } = info.brk, hold = n + diff <= ld || n === 2; res = `Rolled ${n} · ` + (n > ld && n !== 2 ? '<span class="bad">they run!</span>' : hold ? '<span class="ok">they give ground</span>' : '<span class="warn">they fall back</span>'); }
@@ -233,8 +428,18 @@ async function showDice(rolls, info) {
   else if (info.sum) { let drop = 0; if (info.dropHigh && n > 2) { drop = Math.max(...rolls); E[rolls.indexOf(drop)].classList.add('bad'); } const raw = rolls.reduce((a, b) => a + b, 0) - drop, tot = raw + (info.plus || 0); res = `Total ${tot}`; if (info.max != null) res += raw <= info.max ? ` · <span class="ok">passed</span>` : ` · <span class="bad">failed</span>`; if (info.max != null) res += ` <span class="muted small">(${info.max} or less)</span>`; if (info.min != null) res += tot >= info.min ? ` · <span class="ok">caught</span>` : ` · <span class="bad">not enough</span>`; }
   else if (info.need != null) { const k = rolls.filter((r, i) => dieOK(info, r, i)).length, g = GOODWORD[info.good] || ['success', 'successes', 'fail', 'fail']; res = info.good === 'saved' ? `${k} saved · <span class="bad">${n - k} get through</span>` : `${k} ${k === 1 ? g[0] : g[1]}`; }
   else if (/double 1/.test(info.step || '')) res = rolls.every((x) => x === 1) ? '<span class="ok">rallied!</span>' : '<span class="bad">they keep running</span>';
-  T.querySelector('.tr').innerHTML = res; draw(); if (tut && dk) { const keys = dvResult(dk, rolls, info); if (keys.length) { T.querySelector('.texp').textContent = dvText(keys); await dvSpeak(keys); } await waitTap('Continue', ''); } else await sleepMs(UI.duel && w && ANIM.on() ? 420 : UI.speed === 'auto' || !mine ? 850 : 1000);
-  if (!(UI.duel && w && ANIM.on())) closeTray(); UI.strikers = null; draw();
+  T.querySelector('.tr').innerHTML = res; draw();
+  // Keep dice sitting in the tray so players can clearly inspect every die & count!
+  if (tut && dk) {
+    const keys = dvResult(dk, rolls, info);
+    if (keys.length) { T.querySelector('.texp').textContent = dvText(keys); await dvSpeak(keys); }
+    await waitTap('Continue', '');
+  } else if (UI.speed === 'tap') {
+    await waitTap('Continue', '');
+  } else {
+    await sleepMs(UI.speed === 'auto' ? 2200 : 1200);
+  }
+  closeTray(); UI.strikers = null; draw();
 }
 function closeTray() { $('#tray').classList.remove('show'); $('#dock').classList.remove('hide'); }
 async function onCombatResult(score, parts, names) { if (UI.leave || (UI.speed === 'fast' && !TUT.on)) return; const T = $('#tray'), me = UI.playerSide; T.classList.add('show'); $('#dock').classList.add('hide'); duelBars(); T.querySelector('.tt').classList.remove('hide'); T.querySelector('.tt').textContent = 'Who won the fight?'; T.querySelector('.ts').textContent = ''; T.querySelector('.th').textContent = ''; const short = (p) => p.map((x) => x.replace(/^./, (c) => c.toUpperCase())).join(', '); T.querySelector('.dice').innerHTML = `<div class="score">${[me, 1 - me].map((s) => `<div class="${score[s] > score[1 - s] ? 'win' : ''}"><small>${s === me ? 'You' : 'Enemy'}</small><div class="big">${score[s]}</div><small>${short(parts[s])}</small></div>`).join('')}</div>`; T.querySelector('.tr').innerHTML = score[0] === score[1] ? 'A draw. The fight goes on.' : score[me] > score[1 - me] ? `You win by ${score[me] - score[1 - me]}` : `The enemy wins by ${score[1 - me] - score[me]}`; T.querySelector('.texp').textContent = ''; if (TUT.on) { const k = dvScore(score, parts); T.querySelector('.texp').textContent = dvText(k); await dvSpeak(k); await waitTap('Continue', ''); } else if (UI.speed === 'tap') await waitTap('Continue', ''); else await sleepMs(1700); closeTray(); }

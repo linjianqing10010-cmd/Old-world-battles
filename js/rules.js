@@ -15,10 +15,11 @@ const TROOP = {
   MCr: { name: 'Monstrous Creature', mpr: 0, maxRB: 0, us: 'W', rules: [] },
   Be:  { name: 'Behemoth',           mpr: 0, maxRB: 0, us: 'W', rules: [] },
   WM:  { name: 'War Machine',        mpr: 0, maxRB: 0, us: 'W', rules: [] },
+  Sw:  { name: 'Swarm',              mpr: 0, maxRB: 0, us: 3, rules: ['Immune to Psychology', 'Unbreakable'] },
 };
 
 // Default base sizes in mm [width, depth] by troop type (override per unit where known)
-const BASE_MM = { RI: [25, 25], HI: [25, 25], MI: [40, 40], LCa: [25, 50], HCa: [30, 60], MCa: [50, 75], LCh: [50, 100], HCh: [50, 100], MCr: [50, 50], Be: [50, 100], WM: [60, 60] };
+const BASE_MM = { RI: [25, 25], HI: [25, 25], MI: [40, 40], LCa: [25, 50], HCa: [30, 60], MCa: [50, 75], LCh: [50, 100], HCh: [50, 100], MCr: [50, 50], Be: [50, 100], WM: [60, 60], Sw: [40, 40] };
 
 // WS vs WS to-hit table (rows attacker 1-10, cols defender 1-10)
 const TO_HIT_CC = [
@@ -249,7 +250,16 @@ function reprofile(u) { const t = (UNIT_DATA[u.army] || {})[u.tpl]; if (!t) retu
 function buildUnit(side, army, e) {
   const t = tplOf(army, e.tpl);
   const pr = splitProfiles(t);
-  const tt = t.tt || 'RI';
+  let tt = t.tt || 'RI';
+  let soloMount = null;
+  if (e.size === 0 && e.chars && e.chars.length === 1 && e.chars[0].mount) {
+    const mt = (tplOf(army, e.chars[0].tpl).mounts || []).find((m) => m[0] === e.chars[0].mount);
+    if (mt) {
+      soloMount = typeof MOUNTS !== 'undefined' ? MOUNTS.resolve(mt) : null;
+      const mtt = (soloMount && soloMount.tt) || mt[4];
+      if (mtt && TROOP[mtt]) tt = mtt;
+    }
+  }
   const kitStr = [e.kit || (t.equipment.find((x) => x[3]) || [''])[0], e.armour || (t.armor.find((x) => x[3]) || [''])[0], ...(e.extras || [])].join(', ');
   const kit = parseKit(kitStr);
   const bmm = e.base || BASE_MM[tt] || [25, 25];
@@ -264,7 +274,39 @@ function buildUnit(side, army, e) {
     chars: [], files: Math.max(1, e.files || Math.min(e.size, 5)), p: { x: 0, y: 0 }, a: 0,
     st: freshState(), points: unitPoints(army, e), dead: false, fled: false,
   };
-  for (const c of e.chars || []) { const h = buildChar(army, c); if (h.wizard && !(h.wizard.spells && h.wizard.fixed)) autoSpells(h); u.chars.push(h); } if (hasRule(u, 'Monster Handlers')) u.handlers = u.crewN; if (hasRule(u, 'Scintillating Sorcery')) u.bound = { name: nameS(u), bound: true, prof: u.prof, rules: [], kit: u.kit, wizard: { level: 1, lore: 'daemons', spells: ['pink'] } };
+  for (const c of e.chars || []) { const h = buildChar(army, c); if (h.wizard && !(h.wizard.spells && h.wizard.fixed)) autoSpells(h); u.chars.push(h); }
+  // Solo mounted character inherits mount profile, T/W/M stacking, armour/barding, and mount rules (Fly, Terror, Stomp, Impact Hits, Swiftstride, Large Target, Armoured Hide)
+  if (e.size === 0 && u.chars.length === 1 && u.chars[0].mountProf) {
+    const h = u.chars[0];
+    u.mountProf = h.mountProf;
+    u.mountTT = h.mountTT || tt;
+    if (h.combinedProf) u.prof = { ...u.prof, t: h.combinedProf.t, w: h.combinedProf.w, m: h.combinedProf.mNum || u.prof.m, name: h.name };
+    if (h.kit) {
+      const isSplitHeavy = ['Be', 'MCr', 'LCh', 'HCh'].includes(tt);
+      if (isSplitHeavy) {
+        // TOW 1.5: choose better of rider armour vs mount armour (no Armoured Hide stacking)
+        const rAv = (h.kit.armour != null ? h.kit.armour : 7) - (h.kit.shield ? 1 : 0);
+        const ahR = (h.mountRules || []).find((r) => /^Armoured Hide/i.test(r));
+        const mAv = ahR ? 7 - +(ahR.match(/\((\d)\)/) || [0, 1])[1] : 7;
+        u.kit.armour = mAv < rAv ? mAv : h.kit.armour;
+        u.kit.shield = mAv < rAv ? false : !!h.kit.shield;
+        u.kit.barding = false;
+      } else {
+        u.kit.armour = Math.min(u.kit.armour, h.kit.armour);
+        if (h.kit.shield) u.kit.shield = true;
+        if (h.kit.barding) u.kit.barding = true;
+      }
+    }
+    for (const r of h.rules || []) {
+      const key = r.toLowerCase().split('(')[0].trim();
+      if (!u.rules.some((x) => x.toLowerCase().split('(')[0].trim() === key)) u.rules.push(r);
+    }
+    // Wire Breath Weapon from mounted monster (e.g. Star/Moon/Sun/Black/Forest/Chaos/Zombie Dragon)
+    if ((h.mountRules || []).some((r) => /^Breath Weapon/i.test(r)) && !u.kit.ranged.includes('breath')) {
+      u.kit.ranged.unshift('breath');
+    }
+  }
+  if (hasRule(u, 'Monster Handlers')) u.handlers = u.crewN; if (hasRule(u, 'Scintillating Sorcery')) u.bound = { name: nameS(u), bound: true, prof: u.prof, rules: [], kit: u.kit, wizard: { level: 1, lore: 'daemons', spells: ['pink'] } };
   if (hasRule(u, 'Close Order') && !hasRule(u, 'Lance Formation') && u.troop.mpr) while (ranks(u) > u.files) u.files++; // battle lines are never deeper than wide
   u.startModels = modelCount(u); u.startRf = u.rf;
   u.startUS = unitStrength(u);
@@ -274,9 +316,28 @@ function buildChar(army, c) {
   const t = tplOf(army, c.tpl);
   const kit = parseKit([c.kit || 'Hand weapon', c.armour || (t.armor.find((x) => x[3]) || [''])[0], ...(c.extras || [])].join(', '));
   if (/Braystaff/.test(t.rules)) kit.armour = Math.min(kit.armour, 5);
-  let mountProf = null;
-  if (c.mount) { const m = t.mounts.find((x) => x[0] === c.mount); if (m && m[3].length) mountProf = m[3][0]; if (/barded|bretonnian warhorse/i.test(c.mount)) kit.barding = true; }
-  return { name: c.label || t.name.replace(/\s*\{.*?\}/g, ''), prof: t.profiles[0], kit, w: t.profiles[0].w, general: !!c.general, bsb: !!c.bsb, rules: parseRules(t.rules), mountProf, mount: c.mount || null, points: charPoints(army, c), wizard: c.wizard ? { ...c.wizard } : null, tpl: c.tpl };
+  let mountProf = null, mountTT = null, mountRules = [], maxW = t.profiles[0].w || 1, combinedProf = null;
+  const rules = parseRules(t.rules);
+  if (c.mount) {
+    const m = (t.mounts || []).find((x) => x[0] === c.mount);
+    const info = m && typeof MOUNTS !== 'undefined' ? MOUNTS.resolve(m) : null;
+    if (info) {
+      mountProf = info.prof;
+      mountTT = info.tt;
+      mountRules = info.rules || [];
+      if (info.barding) kit.barding = true;
+      combinedProf = MOUNTS.combine(t.profiles[0], kit, info);
+      if (combinedProf) maxW = combinedProf.w;
+      for (const r of mountRules) {
+        const key = r.toLowerCase().split('(')[0].trim();
+        if (!rules.some((x) => x.toLowerCase().split('(')[0].trim() === key)) rules.push(r);
+      }
+    } else if (m) {
+      if (m[3] && m[3].length) mountProf = m[3][0];
+      if (/barded|bretonnian warhorse/i.test(c.mount)) kit.barding = true;
+    }
+  }
+  return { name: c.label || t.name.replace(/\s*\{.*?\}/g, ''), prof: t.profiles[0], combinedProf, kit, w: maxW, maxW, general: !!c.general, bsb: !!c.bsb, rules, mountRules, mountProf, mountTT, mount: c.mount || null, points: charPoints(army, c), wizard: c.wizard ? { ...c.wizard } : null, tpl: c.tpl };
 }
 function charPoints(army, c) {
   const t = tplOf(army, c.tpl); let p = t.pts;
@@ -284,7 +345,7 @@ function charPoints(army, c) {
   p += find(t.equipment, c.kit); p += find(t.armor, c.armour);
   for (const x of c.extras || []) p += find(t.options, x);
   if (c.mount) p += find(t.mounts, c.mount);
-  if (c.bsb) p += find(t.command, 'Battle Standard Bearer');
+  if (c.bsb) p += (t.command.find((x) => /battle standard/i.test(x[0])) || [0, 0])[1] || 0;
   if (c.wizard) p += wizCost(c.tpl, c.wizard.level);
   return p;
 }
@@ -303,7 +364,7 @@ function unitPoints(army, e) {
 }
 function freshState() { return { charged: false, chargeIn: 0, chargeEdge: null, moved: false, marched: false, fleeing: false, stupid: false, shot: false, reformed: false, startPhaseModels: 0, fearTested: false, fearFailed: false, panicked: false, chargedBy: [] }; }
 function modelCount(u) { return u.rf + (u.champ ? 1 : 0) + u.chars.length; }
-function unitStrength(u) { const per = u.troop.us; if (per === 'W') return u.rf === 0 && u.chars.length === 1 ? u.chars[0].prof.w || 1 : (u.prof.w || 1) * (u.rf + (u.champ ? 1 : 0)) + u.chars.length; return per * (u.rf + (u.champ ? 1 : 0)) + u.chars.reduce((s, c) => s + (c.mountProf ? 2 : 1), 0); }
+function unitStrength(u) { const per = u.troop.us; if (per === 'W') return u.rf === 0 && u.chars.length === 1 ? (u.chars[0].maxW || u.chars[0].prof.w || 1) : (u.prof.w || 1) * (u.rf + (u.champ ? 1 : 0)) + u.chars.reduce((s, c) => s + (c.maxW || c.prof.w || 1), 0); return per * (u.rf + (u.champ ? 1 : 0)) + u.chars.reduce((s, c) => s + (c.mountTT === 'MCa' ? 3 : c.mountProf ? 2 : 1), 0); }
 function ranks(u) { return Math.max(1, Math.ceil(modelCount(u) / Math.max(1, u.files))); }
 function fpOf(u, over = {}) { const files = Math.min(over.files || u.files, modelCount(u)) || 1; const rk = Math.ceil(modelCount(u) / files); return { p: over.p || u.p, a: over.a != null ? over.a : u.a, w: files * u.base.w, d: rk * u.base.d }; }
 function polyOf(u) { return poly(fpOf(u)); }
@@ -410,7 +471,7 @@ function edgeInfo(t, edge) {
 const CHM = { key: '', m: new Map() };
 function geoKey() { let s = G.turnNo + '|' + (G.map ? G.map.seed : 0); for (const u of G.units) if (alive(u)) s += '|' + u.uid + ',' + u.p.x.toFixed(3) + ',' + u.p.y.toFixed(3) + ',' + u.a.toFixed(4) + ',' + u.files + ',' + modelCount(u) + (u.st.ereWeGo ? 'e' : '') + (u.fx && u.fx.length ? u.fx.map((e) => e.k).join('.') : ''); if (G.vort) for (const v of G.vort) s += '~' + v.id + ',' + v.p.x.toFixed(2) + ',' + v.p.y.toFixed(2); return s; }
 function chMemo(k, fn) { const g = geoKey(); if (CHM.key !== g) { CHM.key = g; CHM.m.clear(); } if (!CHM.m.has(k)) CHM.m.set(k, fn()); return CHM.m.get(k); }
-function isSwift(u) { return hasRule(u, 'Swiftstride') && !fxm(u, 'noSwift') && !u.chars.some((c) => !c.mountProf); }
+function isSwift(u) { return hasRule(u, 'Swiftstride') && !fxm(u, 'noSwift') && !u.chars.some((c) => !c.mountProf && !['Be', 'MCr', 'MCa', 'HCh', 'LCh'].includes(u.tt)); }
 // max: how far away a charge may be declared; top: the best possible roll; avg: a normal roll
 function chargeSpan(u) { const M = moveOf(u), swift = isSwift(u), e = u.st.ereWeGo ? 1 : 0, q = quickSl(u); return { M, swift, max: M + 6 + q + (swift ? 3 : 0) + 3 * e, top: M + 6 + q + (swift ? 6 : 0) + 3 * e, avg: M + 4.47 + q + (swift ? 3.5 : 0) + 2 * e }; }
 const CBIN = 0.1, LEAD = [0, 3, 6];
@@ -615,7 +676,24 @@ async function fightCombat0(c, decide) {
   await beforeBlows(units(), decide); if (of(0).length && of(1).length) await offerDuel(c, decide);
   for (const u of units()) for (const ch of [...u.chars]) if (ch.wizard) for (const s of spellsOf(ch)) if (canCastNow(u, ch, s, 'combat')) { const ts = spellTargets(u, ch, s); if (ts.length && (await decide('assail', { u, c: ch, s, t: ts[0] }))) await castSpell(u, ch, s, ts[0], decide); }
   // attacks in Initiative order; everyone of the same Initiative strikes even if his unit has just taken losses
-  for (let I = 10; I >= 1; I--) { const gs = units().flatMap(attackGroups).filter((g) => g.I === I); gs.sort((a, b) => !!b.duel - !!a.duel); if (gs.length && typeof SFX === 'function') SFX('clash'); for (const g of gs) await resolveAttacks(g, c.round, causes); }
+  for (let I = 10; I >= 1; I--) {
+    const gs = units().flatMap(attackGroups).filter((g) => g.I === I);
+    gs.sort((a, b) => !!b.duel - !!a.duel);
+    if (gs.length && typeof SFX === 'function') SFX('clash');
+    if (((typeof UI !== 'undefined' && UI.diceMode) || 'combined') === 'detailed' || typeof resolveCombinedGroup !== 'function') {
+      for (const g of gs) await resolveAttacks(g, c.round, causes);
+    } else {
+      // Merge compatible non-duel, non-special groups WITHIN THE SAME UNIT targeting the same enemy at Initiative I
+      const buckets = [], map = new Map();
+      for (const g of gs) {
+        if (g.duel || g.special || !g.target) { buckets.push([g]); continue; }
+        const key = `${g.u.uid}|${g.target.uid}`;
+        if (!map.has(key)) { const arr = []; map.set(key, arr); buckets.push(arr); }
+        map.get(key).push(g);
+      }
+      for (const b of buckets) await resolveCombinedGroup(b, c.round, causes);
+    }
+  }
   for (const u of units()) await stomps(u, causes);
   await curses(causes);
   for (const s of [0, 1]) if (G.spellCR[s]) causes[s] = (causes[s] || 0) + G.spellCR[s];
@@ -1054,10 +1132,32 @@ async function beforeBattle(decide) {
   if (any) await ANIM.settle(); await kurnous(decide); for (const s of [0, 1]) regiments(s);
 }
 const mayReserve = (u) => alive(u) && hasRule(u, 'Reserve Move') && !u.st.charged && !u.st.failedCharge && !u.st.marched && !u.st.fleeing && !u.st.rallied && !u.st.fellBack && !u.st.stupid && !u.st.reserved && !isEngaged(u);
+async function undeadCrumble(side) {
+  const gs = G.sides[side];
+  if (!gs || !gs.generalDead) return;
+  const list = liveUnits(side).filter((u) => hasRule(u, 'Necromantic Undead') || hasRule(u, 'Nehekharan Undead'));
+  if (!list.length) return;
+  log(`— ${gs.name}: Undead Crumble (General slain) —`, 'bad');
+  for (const u of list) {
+    if (!alive(u)) continue;
+    const ld = effectiveLd(u);
+    const r = await ldTest(u, ld, 'Leadership test (Crumble)');
+    if (r.ok) continue;
+    const diff = sum(r.r) - ld;
+    const indR = rulesNow(u).find((x) => /^Indomitable/i.test(x));
+    const ind = indR ? +(indR.match(/\((\d)\)/) || [0, 0])[1] : 0;
+    const lost = Math.max(0, diff - ind);
+    if (lost > 0) {
+      log(`  ${u.name} crumbles by ${lost} Wound${lost === 1 ? '' : 's'}${ind ? ` (Indomitable −${ind})` : ''}.`, 'bad');
+      await applyWounds(u, lost, false, { raw: true });
+    }
+  }
+}
 async function combatPhase(decide) {
   G.phase = 'combat'; log('— Combat phase —', 'phase');
   for (const c of [...G.combats]) { if (!G.combats.includes(c)) continue; await fightCombat(c, decide); }
   for (const x of [...G.combats]) closeRanks(x); for (const u of G.units) { if (!isEngaged(u)) u.st.disrupted = false; }
+  await undeadCrumble(0); await undeadCrumble(1);
 }
 async function aiTurn(side, decide) {
   startPhaseCount(); await strategyPhase(side); await AIMagic.strategy(side, decide);

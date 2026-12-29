@@ -1,0 +1,138 @@
+{
+  "sun-dragon": {
+    "glb": "assets/units/sun-dragon.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/sun-dragon.png"
+  },
+  "forest-dragon": {
+    "glb": "assets/units/forest-dragon.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/forest-dragon.png"
+  },
+  "zombie-dragon": {
+    "glb": "assets/units/zombie-dragon.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/zombie-dragon.png"
+  },
+  "miao-ying": {
+    "glb": "assets/units/miao-ying.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/miao-ying.png"
+  },
+  "flamespyre-phoenix": {
+    "glb": "assets/units/flamespyre-phoenix.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/flamespyre-phoenix.png"
+  },
+  "lord-of-change": {
+    "glb": "assets/units/lord-of-change.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/lord-of-change.png"
+  },
+  "great-unclean-one": {
+    "glb": "assets/units/great-unclean-one.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/great-unclean-one.png"
+  },
+  "keeper-of-secrets": {
+    "glb": "assets/units/keeper-of-secrets.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/keeper-of-secrets.png"
+  },
+  "daemon-prince": {
+    "glb": "assets/units/daemon-prince.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/daemon-prince.png"
+  },
+  "daemon-prince-daemons": {
+    "glb": "assets/units/daemon-prince-daemons.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/daemon-prince-daemons.png"
+  },
+  "ancient-stegadon": {
+    "glb": "assets/units/ancient-stegadon.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/ancient-stegadon.png"
+  },
+  "bastiladon": {
+    "glb": "assets/units/bastiladon.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/bastiladon.png"
+  },
+  "carnosaur": {
+    "glb": "assets/units/carnosaur.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/carnosaur.png"
+  },
+  "stonehorn": {
+    "glb": "assets/units/stonehorn.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/stonehorn.png"
+  },
+  "thundertusk": {
+    "glb": "assets/units/thundertusk.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/thundertusk.png"
+  },
+  "necrosphinx": {
+    "glb": "assets/units/necrosphinx.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/necrosphinx.png"
+  },
+  "wyvern": {
+    "glb": "assets/units/wyvern.glb",
+    "scale": 1.0,
+    "yOffset": 0,
+    "facingYaw": 0,
+    "teamTintSlots": ["primary", "trim"],
+    "icon": "assets/sprites/wyvern.png"
+  }
+}

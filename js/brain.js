@@ -53,7 +53,7 @@ if (typeof document !== 'undefined') {
 }
 // ----- inside the worker -----
 if (typeof importScripts === 'function' && typeof document === 'undefined') {
-  self.ANIM = new Proxy({}, { get: (t, k) => (k === 'on' ? () => false : k === 'then' ? undefined : async () => {}) }); self.UI = { playerSide: 0 }; importScripts('data.js', 'rules.js', 'war.js');
+  self.ANIM = new Proxy({}, { get: (t, k) => (k === 'on' ? () => false : k === 'then' ? undefined : async () => {}) }); self.UI = { playerSide: 0 }; importScripts('data.js', 'rules.js', 'war.js', 'wave_a.js', 'wave_b.js', 'wave_c.js', 'mounts.js');
   // rules.js and data.js use top-level const, which later scripts of this worker can see
   onmessage = async (e) => { const { id, job, state, side, map, ms } = e.data; try { G.map = map; postMessage({ id, r: await BRAIN[job](state, side, ms) }); } catch (err) { postMessage({ id, err: String(err && err.stack || err) }); } };
 }
